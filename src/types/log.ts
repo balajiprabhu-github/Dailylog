@@ -33,6 +33,7 @@ export interface AppSettings {
   activeStartHour: number; // 0-23, default 4 (4:00 AM)
   activeEndHour: number; // 1-24, default 21 (ends at 9:00 PM)
   categories: string[];
+  categoryColors?: Record<string, string>;
   theme?: ThemeMode;
 }
 

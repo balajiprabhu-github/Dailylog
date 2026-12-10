@@ -7,6 +7,8 @@ import {
   Target,
   AlertCircle,
   ArrowUpRight,
+  Flame,
+  Lightbulb,
 } from 'lucide-react';
 import type {
   AppSettings,
@@ -26,11 +28,14 @@ interface DailyLogViewProps {
   todayDate: string;
   log: DailyLog;
   settings: AppSettings;
+  focusStreak: number;
+  yesterdaysAdjustment?: string;
   onChangeDate: (date: string) => void;
   onUpdateTargetFocus: (hours: number) => void;
   onUpdateEntry: (hourSlot: string, patch: Partial<HourlyEntry>) => void;
   onUpdateRetrospection: (patch: Partial<DailyRetrospection>) => void;
   onAddCategory: (name: string) => void;
+  onManageCategories: () => void;
 }
 
 export const DailyLogView: React.FC<DailyLogViewProps> = ({
@@ -38,11 +43,14 @@ export const DailyLogView: React.FC<DailyLogViewProps> = ({
   todayDate,
   log,
   settings,
+  focusStreak,
+  yesterdaysAdjustment,
   onChangeDate,
   onUpdateTargetFocus,
   onUpdateEntry,
   onUpdateRetrospection,
   onAddCategory,
+  onManageCategories,
 }) => {
   const isToday = activeDate === todayDate;
   const totalSlots = log.entries.length;
@@ -53,7 +61,7 @@ export const DailyLogView: React.FC<DailyLogViewProps> = ({
     value: stat.hours,
     suffix: 'h',
     secondaryLabel: `${stat.pctOfDay}%`,
-    barClass: getCategoryStyle(stat.category).bar,
+    barClass: getCategoryStyle(stat.category, settings.categoryColors).bar,
   }));
 
   return (
@@ -110,31 +118,55 @@ export const DailyLogView: React.FC<DailyLogViewProps> = ({
           )}
         </div>
 
-        <div className="flex items-center gap-2">
-          <Target className="h-4 w-4 text-blue-600 dark:text-blue-400" />
-          <label
-            htmlFor="target-focus-input"
-            className="text-xs font-medium text-slate-600 dark:text-slate-400"
-          >
-            Target Focus Hours:
-          </label>
-          <input
-            id="target-focus-input"
-            type="number"
-            min={1}
-            max={24}
-            value={settings.targetFocusHours}
-            onChange={(e) => {
-              const val = Number(e.target.value);
-              if (!Number.isNaN(val) && val >= 1 && val <= 24) {
-                onUpdateTargetFocus(val);
-              }
-            }}
-            className="w-16 rounded-lg border border-slate-200 bg-slate-50 px-2 py-1 text-center text-xs font-semibold tabular-nums text-slate-800 focus:border-blue-400 focus:bg-white focus:outline-none dark:border-slate-700 dark:bg-slate-800 dark:text-slate-100 dark:focus:bg-slate-800"
-          />
-          <span className="text-xs text-slate-400 dark:text-slate-500">hrs</span>
+        <div className="flex flex-wrap items-center gap-3">
+          {focusStreak > 0 && (
+            <span
+              className="inline-flex items-center gap-1 rounded-full border border-amber-200 bg-amber-50 px-2.5 py-0.5 text-xs font-semibold text-amber-800 dark:border-amber-800 dark:bg-amber-950/60 dark:text-amber-300"
+              title={`Consecutive days hitting ${settings.targetFocusHours}h focus target`}
+            >
+              <Flame className="h-3.5 w-3.5 text-amber-500" />
+              {focusStreak}d streak
+            </span>
+          )}
+          <div className="flex items-center gap-2">
+            <Target className="h-4 w-4 text-blue-600 dark:text-blue-400" />
+            <label
+              htmlFor="target-focus-input"
+              className="text-xs font-medium text-slate-600 dark:text-slate-400"
+            >
+              Target Focus Hours:
+            </label>
+            <input
+              id="target-focus-input"
+              type="number"
+              min={1}
+              max={24}
+              value={settings.targetFocusHours}
+              onChange={(e) => {
+                const val = Number(e.target.value);
+                if (!Number.isNaN(val) && val >= 1 && val <= 24) {
+                  onUpdateTargetFocus(val);
+                }
+              }}
+              className="w-16 rounded-lg border border-slate-200 bg-slate-50 px-2 py-1 text-center text-xs font-semibold tabular-nums text-slate-800 focus:border-blue-400 focus:bg-white focus:outline-none dark:border-slate-700 dark:bg-slate-800 dark:text-slate-100 dark:focus:bg-slate-800"
+            />
+            <span className="text-xs text-slate-400 dark:text-slate-500">hrs</span>
+          </div>
         </div>
       </div>
+
+      {/* Yesterday's Adjustment Reminder */}
+      {isToday && yesterdaysAdjustment && (
+        <div className="flex items-start gap-2.5 rounded-xl border border-indigo-200 bg-indigo-50/70 px-4 py-3 text-xs text-indigo-900 dark:border-indigo-800/80 dark:bg-indigo-950/40 dark:text-indigo-200">
+          <Lightbulb className="mt-0.5 h-4 w-4 shrink-0 text-indigo-600 dark:text-indigo-400" />
+          <div>
+            <span className="font-semibold">
+              Today&apos;s Focus Adjustment (from yesterday):
+            </span>{' '}
+            <span>{yesterdaysAdjustment}</span>
+          </div>
+        </div>
+      )}
 
       {/* Live Summary Scorecard */}
       <Scorecard
@@ -146,9 +178,11 @@ export const DailyLogView: React.FC<DailyLogViewProps> = ({
       <DailyGrid
         entries={log.entries}
         availableCategories={settings.categories}
+        categoryColors={settings.categoryColors}
         isToday={isToday}
         onUpdateEntry={onUpdateEntry}
         onAddCategory={onAddCategory}
+        onManageCategories={onManageCategories}
       />
 
       {/* Bottom Section: Breakdown + Retrospection */}
@@ -186,7 +220,10 @@ export const DailyLogView: React.FC<DailyLogViewProps> = ({
                 </thead>
                 <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
                   {metrics.categoryBreakdown.map((row) => {
-                    const style = getCategoryStyle(row.category);
+                    const style = getCategoryStyle(
+                      row.category,
+                      settings.categoryColors
+                    );
                     return (
                       <tr
                         key={row.category}

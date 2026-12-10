@@ -468,7 +468,10 @@ export const HistoryView: React.FC<HistoryViewProps> = ({
                         <div className="flex flex-wrap gap-1">
                           {row.categories.length > 0 ? (
                             row.categories.map((cat) => {
-                              const st = getCategoryStyle(cat);
+                              const st = getCategoryStyle(
+                                cat,
+                                data.settings.categoryColors
+                              );
                               return (
                                 <span
                                   key={cat}

@@ -1,19 +1,23 @@
 import React, { useEffect, useRef, useState } from 'react';
-import { Plus, X, ChevronDown, Check } from 'lucide-react';
+import { Plus, X, ChevronDown, Check, Settings2 } from 'lucide-react';
 import { getCategoryStyle } from '../utils/colors';
 
 interface CategoryPickerProps {
   selected: string[];
   availableCategories: string[];
+  categoryColors?: Record<string, string>;
   onChange: (next: string[]) => void;
   onAddCategory: (name: string) => void;
+  onManageCategories?: () => void;
 }
 
 export const CategoryPicker: React.FC<CategoryPickerProps> = ({
   selected,
   availableCategories,
+  categoryColors,
   onChange,
   onAddCategory,
+  onManageCategories,
 }) => {
   const [open, setOpen] = useState(false);
   const [newTag, setNewTag] = useState('');
@@ -74,7 +78,7 @@ export const CategoryPicker: React.FC<CategoryPickerProps> = ({
         ) : (
           <>
             {selected.map((cat) => {
-              const style = getCategoryStyle(cat);
+              const style = getCategoryStyle(cat, categoryColors);
               return (
                 <span
                   key={cat}
@@ -105,7 +109,7 @@ export const CategoryPicker: React.FC<CategoryPickerProps> = ({
           <div className="max-h-52 space-y-1 overflow-y-auto pr-0.5">
             {availableCategories.map((cat) => {
               const isSelected = selected.includes(cat);
-              const style = getCategoryStyle(cat);
+              const style = getCategoryStyle(cat, categoryColors);
               return (
                 <button
                   key={cat}
@@ -148,6 +152,20 @@ export const CategoryPicker: React.FC<CategoryPickerProps> = ({
               <Plus className="h-3.5 w-3.5" />
             </button>
           </form>
+
+          {onManageCategories && (
+            <button
+              type="button"
+              onClick={() => {
+                setOpen(false);
+                onManageCategories();
+              }}
+              className="mt-1.5 flex w-full items-center justify-center gap-1.5 rounded-md py-1 text-[11px] font-medium text-slate-500 transition hover:bg-slate-100 hover:text-slate-800 dark:text-slate-400 dark:hover:bg-slate-800 dark:hover:text-slate-200"
+            >
+              <Settings2 className="h-3 w-3" />
+              Manage / Rename Categories
+            </button>
+          )}
         </div>
       )}
     </div>

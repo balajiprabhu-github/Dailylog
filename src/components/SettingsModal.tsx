@@ -1,7 +1,18 @@
 import React, { useState } from 'react';
-import { X, Plus, Trash2, Database, RotateCcw, Sun, Moon, Monitor } from 'lucide-react';
+import {
+  X,
+  Plus,
+  Trash2,
+  Database,
+  RotateCcw,
+  Sun,
+  Moon,
+  Monitor,
+  Pencil,
+  Check,
+} from 'lucide-react';
 import type { AppSettings, ThemeMode } from '../types/log';
-import { getCategoryStyle } from '../utils/colors';
+import { COLOR_PRESETS, getCategoryStyle } from '../utils/colors';
 import { formatHour12 } from '../utils/date';
 
 interface SettingsModalProps {
@@ -9,11 +20,15 @@ interface SettingsModalProps {
   settings: AppSettings;
   onClose: () => void;
   onUpdateSettings: (patch: Partial<AppSettings>) => void;
-  onAddCategory: (name: string) => void;
+  onAddCategory: (name: string, colorKey?: string) => void;
+  onRenameCategory: (oldName: string, newName: string) => void;
+  onUpdateCategoryColor: (name: string, colorKey: string) => void;
   onRemoveCategory: (name: string) => void;
   onLoadSample: () => void;
   onClearAll: () => void;
 }
+
+const COLOR_KEYS = Object.keys(COLOR_PRESETS);
 
 export const SettingsModal: React.FC<SettingsModalProps> = ({
   open,
@@ -21,20 +36,64 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
   onClose,
   onUpdateSettings,
   onAddCategory,
+  onRenameCategory,
+  onUpdateCategoryColor,
   onRemoveCategory,
   onLoadSample,
   onClearAll,
 }) => {
   const [newCategory, setNewCategory] = useState('');
+  const [newColor, setNewColor] = useState<string>('cyan');
+  const [editingCategory, setEditingCategory] = useState<string | null>(null);
+  const [editingValue, setEditingValue] = useState('');
+  const [colorPickerFor, setColorPickerFor] = useState<string | null>(null);
+  const [categoryError, setCategoryError] = useState<string | null>(null);
   const [confirmClear, setConfirmClear] = useState(false);
 
   if (!open) return null;
 
   const handleAdd = (e: React.FormEvent) => {
     e.preventDefault();
-    if (!newCategory.trim()) return;
-    onAddCategory(newCategory);
+    const trimmed = newCategory.trim();
+    if (!trimmed) return;
+    if (
+      settings.categories.some(
+        (c) => c.toLowerCase() === trimmed.toLowerCase()
+      )
+    ) {
+      setCategoryError(`Category "${trimmed}" already exists.`);
+      return;
+    }
+    setCategoryError(null);
+    onAddCategory(trimmed, newColor);
     setNewCategory('');
+  };
+
+  const startEditing = (cat: string) => {
+    setEditingCategory(cat);
+    setEditingValue(cat);
+    setCategoryError(null);
+    setColorPickerFor(null);
+  };
+
+  const commitRename = (oldName: string) => {
+    const trimmed = editingValue.trim();
+    if (!trimmed) {
+      setCategoryError('Category name cannot be empty.');
+      return;
+    }
+    if (
+      trimmed !== oldName &&
+      settings.categories.some(
+        (c) => c !== oldName && c.toLowerCase() === trimmed.toLowerCase()
+      )
+    ) {
+      setCategoryError(`Category "${trimmed}" already exists.`);
+      return;
+    }
+    setCategoryError(null);
+    onRenameCategory(oldName, trimmed);
+    setEditingCategory(null);
   };
 
   const currentTheme: ThemeMode = settings.theme ?? 'system';
@@ -169,50 +228,180 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
             />
           </div>
 
-          {/* Category Manager */}
+          {/* Category CRUD Manager */}
           <div>
-            <h3 className="text-xs font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400">
-              Categories
-            </h3>
-            <div className="mt-2 flex flex-wrap gap-1.5">
+            <div className="flex items-center justify-between">
+              <h3 className="text-xs font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400">
+                Categories ({settings.categories.length})
+              </h3>
+              <span className="text-[11px] text-slate-400 dark:text-slate-500">
+                Click dot for color, pencil to rename
+              </span>
+            </div>
+
+            {categoryError && (
+              <p className="mt-1.5 text-xs font-medium text-rose-600 dark:text-rose-400">
+                {categoryError}
+              </p>
+            )}
+
+            <div className="mt-2 max-h-56 space-y-1.5 overflow-y-auto pr-1">
               {settings.categories.map((cat) => {
-                const st = getCategoryStyle(cat);
+                const st = getCategoryStyle(cat, settings.categoryColors);
+                const isEditing = editingCategory === cat;
+                const isPickingColor = colorPickerFor === cat;
+
                 return (
-                  <span
+                  <div
                     key={cat}
-                    className={`inline-flex items-center gap-1.5 rounded-lg border px-2 py-1 text-xs font-medium ${st.bg} ${st.text} ${st.border}`}
+                    className="rounded-lg border border-slate-200 bg-slate-50/70 px-2.5 py-1.5 dark:border-slate-800 dark:bg-slate-800/50"
                   >
-                    {cat}
-                    {settings.categories.length > 1 && (
-                      <button
-                        type="button"
-                        onClick={() => onRemoveCategory(cat)}
-                        className="rounded hover:bg-black/10 dark:hover:bg-white/10"
-                        title={`Remove ${cat}`}
-                      >
-                        <X className="h-3 w-3" />
-                      </button>
+                    <div className="flex items-center justify-between gap-2">
+                      <div className="flex min-w-0 flex-1 items-center gap-2">
+                        <button
+                          type="button"
+                          onClick={() =>
+                            setColorPickerFor(isPickingColor ? null : cat)
+                          }
+                          className={`h-3.5 w-3.5 shrink-0 rounded-full ring-2 ring-white transition hover:scale-110 dark:ring-slate-900 ${st.bar}`}
+                          title="Change category color"
+                        />
+                        {isEditing ? (
+                          <input
+                            type="text"
+                            autoFocus
+                            value={editingValue}
+                            onChange={(e) => setEditingValue(e.target.value)}
+                            onKeyDown={(e) => {
+                              if (e.key === 'Enter') {
+                                e.preventDefault();
+                                commitRename(cat);
+                              } else if (e.key === 'Escape') {
+                                setEditingCategory(null);
+                                setCategoryError(null);
+                              }
+                            }}
+                            className="w-full rounded-md border border-blue-400 bg-white px-2 py-0.5 text-xs font-medium text-slate-900 focus:outline-none dark:bg-slate-900 dark:text-slate-100"
+                          />
+                        ) : (
+                          <span
+                            className={`truncate rounded-md border px-2 py-0.5 text-xs font-medium ${st.bg} ${st.text} ${st.border}`}
+                          >
+                            {cat}
+                          </span>
+                        )}
+                      </div>
+
+                      <div className="flex shrink-0 items-center gap-1">
+                        {isEditing ? (
+                          <>
+                            <button
+                              type="button"
+                              onClick={() => commitRename(cat)}
+                              className="rounded p-1 text-emerald-600 hover:bg-emerald-50 dark:text-emerald-400 dark:hover:bg-emerald-950"
+                              title="Save name"
+                            >
+                              <Check className="h-3.5 w-3.5" />
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() => {
+                                setEditingCategory(null);
+                                setCategoryError(null);
+                              }}
+                              className="rounded p-1 text-slate-400 hover:bg-slate-200 dark:hover:bg-slate-700"
+                              title="Cancel"
+                            >
+                              <X className="h-3.5 w-3.5" />
+                            </button>
+                          </>
+                        ) : (
+                          <>
+                            <button
+                              type="button"
+                              onClick={() => startEditing(cat)}
+                              className="rounded p-1 text-slate-400 hover:bg-slate-200 hover:text-slate-700 dark:hover:bg-slate-700 dark:hover:text-slate-200"
+                              title={`Rename ${cat}`}
+                            >
+                              <Pencil className="h-3.5 w-3.5" />
+                            </button>
+                            <button
+                              type="button"
+                              disabled={settings.categories.length <= 1}
+                              onClick={() => onRemoveCategory(cat)}
+                              className="rounded p-1 text-slate-400 hover:bg-rose-50 hover:text-rose-600 disabled:cursor-not-allowed disabled:opacity-30 dark:hover:bg-rose-950 dark:hover:text-rose-400"
+                              title={
+                                settings.categories.length <= 1
+                                  ? 'At least one category is required'
+                                  : `Delete ${cat}`
+                              }
+                            >
+                              <Trash2 className="h-3.5 w-3.5" />
+                            </button>
+                          </>
+                        )}
+                      </div>
+                    </div>
+
+                    {isPickingColor && (
+                      <div className="mt-2 flex flex-wrap items-center gap-1.5 border-t border-slate-200/70 pt-2 dark:border-slate-700">
+                        {COLOR_KEYS.map((key) => (
+                          <button
+                            key={key}
+                            type="button"
+                            onClick={() => {
+                              onUpdateCategoryColor(cat, key);
+                              setColorPickerFor(null);
+                            }}
+                            className={`h-4 w-4 rounded-full ${COLOR_PRESETS[key].bar} transition hover:scale-110`}
+                            title={key}
+                          />
+                        ))}
+                      </div>
                     )}
-                  </span>
+                  </div>
                 );
               })}
             </div>
 
-            <form onSubmit={handleAdd} className="mt-3 flex gap-2">
-              <input
-                type="text"
-                value={newCategory}
-                onChange={(e) => setNewCategory(e.target.value)}
-                placeholder="Add custom category (e.g. Parenting, Meal Prep)"
-                className="flex-1 rounded-lg border border-slate-200 bg-slate-50 px-3 py-1.5 text-xs text-slate-800 placeholder:text-slate-400 focus:border-blue-400 focus:bg-white focus:outline-none dark:border-slate-700 dark:bg-slate-800 dark:text-slate-100 dark:placeholder:text-slate-500"
-              />
-              <button
-                type="submit"
-                className="inline-flex items-center gap-1 rounded-lg bg-slate-900 px-3 py-1.5 text-xs font-semibold text-white hover:bg-slate-800 dark:bg-blue-600 dark:hover:bg-blue-500"
-              >
-                <Plus className="h-3.5 w-3.5" />
-                Add
-              </button>
+            <form onSubmit={handleAdd} className="mt-3 space-y-2">
+              <div className="flex gap-2">
+                <input
+                  type="text"
+                  value={newCategory}
+                  onChange={(e) => {
+                    setNewCategory(e.target.value);
+                    setCategoryError(null);
+                  }}
+                  placeholder="New category (e.g. Parenting, Meal Prep)"
+                  className="flex-1 rounded-lg border border-slate-200 bg-slate-50 px-3 py-1.5 text-xs text-slate-800 placeholder:text-slate-400 focus:border-blue-400 focus:bg-white focus:outline-none dark:border-slate-700 dark:bg-slate-800 dark:text-slate-100 dark:placeholder:text-slate-500"
+                />
+                <button
+                  type="submit"
+                  className="inline-flex items-center gap-1 rounded-lg bg-slate-900 px-3 py-1.5 text-xs font-semibold text-white hover:bg-slate-800 dark:bg-blue-600 dark:hover:bg-blue-500"
+                >
+                  <Plus className="h-3.5 w-3.5" />
+                  Add
+                </button>
+              </div>
+              <div className="flex flex-wrap items-center gap-1.5">
+                <span className="text-[11px] text-slate-400 dark:text-slate-500">
+                  Color:
+                </span>
+                {COLOR_KEYS.map((key) => (
+                  <button
+                    key={key}
+                    type="button"
+                    onClick={() => setNewColor(key)}
+                    className={`h-3.5 w-3.5 rounded-full ${COLOR_PRESETS[key].bar} ${
+                      newColor === key
+                        ? 'ring-2 ring-slate-900 ring-offset-1 dark:ring-white dark:ring-offset-slate-900'
+                        : 'opacity-70 hover:opacity-100'
+                    }`}
+                    title={key}
+                  />
+                ))}
+              </div>
             </form>
           </div>
 

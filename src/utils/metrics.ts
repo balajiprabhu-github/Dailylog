@@ -6,7 +6,7 @@ import {
   type HabitAlignment,
   type HourlyEntry,
 } from '../types/log';
-import { getMonthFromDate } from './date';
+import { getMonthFromDate, shiftDate } from './date';
 
 export interface CategoryStat {
   category: string;
@@ -301,4 +301,112 @@ export function flattenRetrospectionHistory(
     });
   }
   return rows;
+}
+
+export interface LeakSlotStat {
+  hourSlot: string;
+  count: number;
+}
+
+export interface MonthlyLeakInsights {
+  topLeakHours: LeakSlotStat[];
+  topLeakCategories: BreakdownStat[];
+  recentReflections: {
+    date: string;
+    flawBottleneck: string;
+    tomorrowsAdjustment: string;
+  }[];
+}
+
+/**
+ * Computes consecutive days hitting targetFocusHours ending on referenceDate
+ * (or yesterday if referenceDate hasn't hit the target yet).
+ */
+export function computeFocusStreak(
+  dailyLogs: Record<string, DailyLog>,
+  targetFocusHours: number,
+  referenceDate: string
+): number {
+  const countHighFocus = (date: string): number => {
+    const log = dailyLogs[date];
+    if (!log) return 0;
+    return log.entries.filter((e) => e.focus === 'High Focus').length;
+  };
+
+  let cursor = referenceDate;
+  if (countHighFocus(cursor) < targetFocusHours) {
+    cursor = shiftDate(referenceDate, -1);
+  }
+
+  let streak = 0;
+  // Guard against infinite loops; at most number of logged days + 1
+  const maxSteps = Object.keys(dailyLogs).length + 1;
+  for (let i = 0; i < maxSteps; i++) {
+    if (countHighFocus(cursor) >= targetFocusHours) {
+      streak += 1;
+      cursor = shiftDate(cursor, -1);
+    } else {
+      break;
+    }
+  }
+  return streak;
+}
+
+export function computeMonthlyLeakInsights(
+  dailyLogs: Record<string, DailyLog>,
+  month: string
+): MonthlyLeakInsights {
+  const matchingDates = Object.keys(dailyLogs)
+    .filter((date) => getMonthFromDate(date) === month)
+    .sort((a, b) => b.localeCompare(a));
+
+  const slotMap = new Map<string, number>();
+  const catMap = new Map<string, number>();
+  let totalLeaks = 0;
+  const recentReflections: MonthlyLeakInsights['recentReflections'] = [];
+
+  for (const date of matchingDates) {
+    const log = dailyLogs[date];
+    const r = log.retrospection;
+    if (r.flawBottleneck.trim() || r.tomorrowsAdjustment.trim()) {
+      recentReflections.push({
+        date,
+        flawBottleneck: r.flawBottleneck.trim(),
+        tomorrowsAdjustment: r.tomorrowsAdjustment.trim(),
+      });
+    }
+
+    for (const entry of log.entries) {
+      if (entry.alignment !== 'Flaw / Leak') continue;
+      totalLeaks += 1;
+      slotMap.set(entry.hourSlot, (slotMap.get(entry.hourSlot) ?? 0) + 1);
+      if (entry.categories.length > 0) {
+        const w = 1 / entry.categories.length;
+        for (const cat of entry.categories) {
+          catMap.set(cat, (catMap.get(cat) ?? 0) + w);
+        }
+      }
+    }
+  }
+
+  const topLeakHours: LeakSlotStat[] = Array.from(slotMap.entries())
+    .map(([hourSlot, count]) => ({ hourSlot, count }))
+    .sort((a, b) => b.count - a.count)
+    .slice(0, 5);
+
+  const topLeakCategories: BreakdownStat[] = Array.from(catMap.entries())
+    .map(([category, hours]) => ({
+      label: category,
+      hours: Math.round(hours * 10) / 10,
+      pctOfLogged:
+        totalLeaks > 0 ? Math.round((hours / totalLeaks) * 1000) / 10 : 0,
+    }))
+    .sort((a, b) => b.hours - a.hours)
+    .slice(0, 5);
+
+  return {
+    topLeakHours,
+    topLeakCategories,
+    recentReflections: recentReflections.slice(0, 5),
+  };
 }

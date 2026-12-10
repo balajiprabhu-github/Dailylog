@@ -120,6 +120,15 @@ export function normalizeData(parsed: Partial<RhythmLogData>): RhythmLogData {
       parsed.settings.categories.length > 0
         ? parsed.settings.categories.filter((c) => typeof c === 'string' && c.trim() !== '')
         : [...DEFAULT_CATEGORIES],
+    categoryColors:
+      parsed.settings?.categoryColors &&
+      typeof parsed.settings.categoryColors === 'object'
+        ? Object.fromEntries(
+            Object.entries(parsed.settings.categoryColors).filter(
+              ([k, v]) => typeof k === 'string' && typeof v === 'string'
+            )
+          )
+        : undefined,
     theme:
       parsed.settings?.theme === 'light' ||
       parsed.settings?.theme === 'dark' ||
@@ -362,6 +371,53 @@ export function mergeImportedHourlyCsv(
     settings: {
       ...existing.settings,
       categories: Array.from(customCategories),
+    },
+    dailyLogs: nextLogs,
+  };
+}
+
+export function renameCategoryInData(
+  data: RhythmLogData,
+  oldName: string,
+  rawNewName: string
+): RhythmLogData {
+  const trimmed = rawNewName.trim();
+  if (!trimmed || trimmed === oldName) return data;
+
+  const duplicate = data.settings.categories.some(
+    (c) => c !== oldName && c.toLowerCase() === trimmed.toLowerCase()
+  );
+  if (duplicate) return data;
+
+  const nextCategories = data.settings.categories.map((c) =>
+    c === oldName ? trimmed : c
+  );
+
+  const nextColors = data.settings.categoryColors
+    ? { ...data.settings.categoryColors }
+    : undefined;
+  if (nextColors && nextColors[oldName]) {
+    nextColors[trimmed] = nextColors[oldName];
+    delete nextColors[oldName];
+  }
+
+  const nextLogs: Record<string, DailyLog> = {};
+  for (const [date, log] of Object.entries(data.dailyLogs)) {
+    nextLogs[date] = {
+      ...log,
+      entries: log.entries.map((entry) => ({
+        ...entry,
+        categories: entry.categories.map((c) => (c === oldName ? trimmed : c)),
+      })),
+    };
+  }
+
+  return {
+    ...data,
+    settings: {
+      ...data.settings,
+      categories: nextCategories,
+      ...(nextColors ? { categoryColors: nextColors } : {}),
     },
     dailyLogs: nextLogs,
   };

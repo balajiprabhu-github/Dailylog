@@ -17,7 +17,10 @@ import {
   getCategoryStyle,
 } from '../utils/colors';
 import { formatDisplayMonth, getLocalDateString, getMonthFromDate } from '../utils/date';
-import { computeMonthlyMetrics } from '../utils/metrics';
+import {
+  computeMonthlyLeakInsights,
+  computeMonthlyMetrics,
+} from '../utils/metrics';
 import { HorizontalBarChart } from './HorizontalBarChart';
 
 interface MonthlyViewProps {
@@ -46,12 +49,17 @@ export const MonthlyView: React.FC<MonthlyViewProps> = ({
     [data.dailyLogs, selectedMonth]
   );
 
+  const leakInsights = useMemo(
+    () => computeMonthlyLeakInsights(data.dailyLogs, selectedMonth),
+    [data.dailyLogs, selectedMonth]
+  );
+
   const categoryChartItems = metrics.categoryBreakdown.map((c) => ({
     label: c.category,
     value: c.totalHours,
     suffix: 'h',
     secondaryLabel: `${c.pctOfLogged}%`,
-    barClass: getCategoryStyle(c.category).bar,
+    barClass: getCategoryStyle(c.category, data.settings.categoryColors).bar,
   }));
 
   const focusAndAlignmentItems = [
@@ -235,7 +243,10 @@ export const MonthlyView: React.FC<MonthlyViewProps> = ({
                 </thead>
                 <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
                   {metrics.categoryBreakdown.map((row) => {
-                    const style = getCategoryStyle(row.category);
+                    const style = getCategoryStyle(
+                      row.category,
+                      data.settings.categoryColors
+                    );
                     return (
                       <tr
                         key={row.category}
@@ -311,6 +322,123 @@ export const MonthlyView: React.FC<MonthlyViewProps> = ({
           </div>
         </div>
       )}
+
+      {/* Energy Leaks & Routine Adjustments Insights */}
+      {metrics.totalHoursLogged > 0 &&
+        (leakInsights.topLeakHours.length > 0 ||
+          leakInsights.recentReflections.length > 0) && (
+          <div className="grid grid-cols-1 gap-6 lg:grid-cols-12">
+            {/* Peak Leak Hours & Categories */}
+            <div className="space-y-4 rounded-xl border border-slate-200 bg-white p-5 shadow-xs dark:border-slate-800 dark:bg-slate-900 lg:col-span-5">
+              <div>
+                <h3 className="text-sm font-semibold text-slate-900 dark:text-slate-100">
+                  Where Energy Leaks Most
+                </h3>
+                <p className="text-xs text-slate-500 dark:text-slate-400">
+                  Peak hours &amp; categories tagged Flaw / Leak in{' '}
+                  {formatDisplayMonth(selectedMonth)}.
+                </p>
+              </div>
+
+              {leakInsights.topLeakHours.length === 0 ? (
+                <p className="text-xs text-emerald-600 dark:text-emerald-400">
+                  Zero Flaw / Leak hours logged this month.
+                </p>
+              ) : (
+                <div className="space-y-4">
+                  <div>
+                    <h4 className="mb-2 text-[11px] font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400">
+                      Peak Leak Time Slots
+                    </h4>
+                    <div className="space-y-1.5">
+                      {leakInsights.topLeakHours.map((slot) => (
+                        <div
+                          key={slot.hourSlot}
+                          className="flex items-center justify-between rounded-lg border border-rose-100 bg-rose-50/50 px-3 py-1.5 text-xs dark:border-rose-900/50 dark:bg-rose-950/30"
+                        >
+                          <span className="font-medium tabular-nums text-slate-800 dark:text-slate-200">
+                            {slot.hourSlot}
+                          </span>
+                          <span className="font-semibold tabular-nums text-rose-700 dark:text-rose-400">
+                            {slot.count} {slot.count === 1 ? 'day' : 'days'}
+                          </span>
+                        </div>
+                      ))}
+                    </div>
+                  </div>
+
+                  {leakInsights.topLeakCategories.length > 0 && (
+                    <div>
+                      <h4 className="mb-2 text-[11px] font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400">
+                        Top Leak Categories
+                      </h4>
+                      <div className="flex flex-wrap gap-1.5">
+                        {leakInsights.topLeakCategories.map((cat) => {
+                          const st = getCategoryStyle(
+                            cat.label,
+                            data.settings.categoryColors
+                          );
+                          return (
+                            <span
+                              key={cat.label}
+                              className={`rounded-lg border px-2 py-1 text-xs font-medium ${st.bg} ${st.text} ${st.border}`}
+                            >
+                              {cat.label} ({cat.hours}h)
+                            </span>
+                          );
+                        })}
+                      </div>
+                    </div>
+                  )}
+                </div>
+              )}
+            </div>
+
+            {/* Recent Bottlenecks & Adjustments */}
+            <div className="space-y-4 rounded-xl border border-slate-200 bg-white p-5 shadow-xs dark:border-slate-800 dark:bg-slate-900 lg:col-span-7">
+              <div>
+                <h3 className="text-sm font-semibold text-slate-900 dark:text-slate-100">
+                  Recent Bottlenecks &amp; Routine Adjustments
+                </h3>
+                <p className="text-xs text-slate-500 dark:text-slate-400">
+                  Latest daily retrospection takeaways from{' '}
+                  {formatDisplayMonth(selectedMonth)}.
+                </p>
+              </div>
+
+              {leakInsights.recentReflections.length === 0 ? (
+                <p className="text-xs text-slate-400 dark:text-slate-500">
+                  No retrospection notes recorded yet this month.
+                </p>
+              ) : (
+                <div className="space-y-2.5">
+                  {leakInsights.recentReflections.map((ref) => (
+                    <div
+                      key={ref.date}
+                      className="rounded-lg border border-slate-100 bg-slate-50/70 p-3 text-xs dark:border-slate-800 dark:bg-slate-800/50"
+                    >
+                      <div className="font-semibold tabular-nums text-slate-500 dark:text-slate-400">
+                        {ref.date}
+                      </div>
+                      {ref.flawBottleneck && (
+                        <p className="mt-1 text-rose-700 dark:text-rose-400">
+                          <span className="font-semibold">Bottleneck:</span>{' '}
+                          {ref.flawBottleneck}
+                        </p>
+                      )}
+                      {ref.tomorrowsAdjustment && (
+                        <p className="mt-1 text-blue-700 dark:text-blue-400">
+                          <span className="font-semibold">Adjustment:</span>{' '}
+                          {ref.tomorrowsAdjustment}
+                        </p>
+                      )}
+                    </div>
+                  ))}
+                </div>
+              )}
+            </div>
+          </div>
+        )}
     </div>
   );
 };

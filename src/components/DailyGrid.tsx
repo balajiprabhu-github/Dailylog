@@ -1,4 +1,5 @@
 import React, { useEffect, useState } from 'react';
+import { Copy, RotateCcw } from 'lucide-react';
 import {
   ALIGNMENT_OPTIONS,
   FOCUS_LEVELS,
@@ -8,14 +9,17 @@ import {
 } from '../types/log';
 import { ALIGNMENT_STYLES, FOCUS_STYLES } from '../utils/colors';
 import { formatHourSlot } from '../utils/date';
+import { isEntryLogged } from '../utils/metrics';
 import { CategoryPicker } from './CategoryPicker';
 
 interface DailyGridProps {
   entries: HourlyEntry[];
   availableCategories: string[];
+  categoryColors?: Record<string, string>;
   isToday: boolean;
   onUpdateEntry: (hourSlot: string, patch: Partial<HourlyEntry>) => void;
   onAddCategory: (name: string) => void;
+  onManageCategories: () => void;
 }
 
 const FOCUS_SHORT: Record<FocusLevel, string> = {
@@ -34,9 +38,11 @@ const ALIGNMENT_SHORT: Record<HabitAlignment, string> = {
 export const DailyGrid: React.FC<DailyGridProps> = ({
   entries,
   availableCategories,
+  categoryColors,
   isToday,
   onUpdateEntry,
   onAddCategory,
+  onManageCategories,
 }) => {
   const [nowHourSlot, setNowHourSlot] = useState<string>(() =>
     formatHourSlot(new Date().getHours())
@@ -72,6 +78,28 @@ export const DailyGrid: React.FC<DailyGridProps> = ({
     }
   };
 
+  const copyFromPrevious = (idx: number) => {
+    if (idx <= 0) return;
+    const prev = entries[idx - 1];
+    const target = entries[idx];
+    onUpdateEntry(target.hourSlot, {
+      task: prev.task,
+      categories: [...prev.categories],
+      focus: prev.focus,
+      alignment: prev.alignment,
+    });
+  };
+
+  const clearRow = (hourSlot: string) => {
+    onUpdateEntry(hourSlot, {
+      task: '',
+      categories: [],
+      focus: '',
+      alignment: '',
+      notes: '',
+    });
+  };
+
   return (
     <div className="rounded-xl border border-slate-200 bg-white shadow-xs dark:border-slate-800 dark:bg-slate-900">
       {/* Desktop Table View */}
@@ -84,19 +112,22 @@ export const DailyGrid: React.FC<DailyGridProps> = ({
               <th className="w-52 px-3 py-2.5">Category</th>
               <th className="w-48 px-3 py-2.5">Focus / Energy</th>
               <th className="w-44 px-3 py-2.5">Habit Alignment</th>
-              <th className="min-w-[170px] px-3 py-2.5">
+              <th className="min-w-[160px] px-3 py-2.5">
                 Retrospection / Flaw Notes
               </th>
+              <th className="w-16 px-2 py-2.5 text-right">Actions</th>
             </tr>
           </thead>
           <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
             {entries.map((entry, idx) => {
               const isCurrent = entry.hourSlot === currentHourSlot;
               const isFlaw = entry.alignment === 'Flaw / Leak';
+              const hasData = isEntryLogged(entry) || entry.notes.trim() !== '';
+              const prevHasData = idx > 0 && isEntryLogged(entries[idx - 1]);
               return (
                 <tr
                   key={entry.hourSlot}
-                  className={`transition-colors ${
+                  className={`group transition-colors ${
                     isCurrent
                       ? 'bg-blue-50/50 dark:bg-blue-950/35'
                       : isFlaw
@@ -139,10 +170,12 @@ export const DailyGrid: React.FC<DailyGridProps> = ({
                     <CategoryPicker
                       selected={entry.categories}
                       availableCategories={availableCategories}
+                      categoryColors={categoryColors}
                       onChange={(categories) =>
                         onUpdateEntry(entry.hourSlot, { categories })
                       }
                       onAddCategory={onAddCategory}
+                      onManageCategories={onManageCategories}
                     />
                   </td>
 
@@ -219,6 +252,32 @@ export const DailyGrid: React.FC<DailyGridProps> = ({
                       className="w-full rounded-lg border border-transparent bg-transparent px-2 py-1 text-xs text-slate-700 placeholder:text-slate-300 hover:border-slate-200 focus:border-blue-400 focus:bg-white focus:outline-none focus:ring-2 focus:ring-blue-100 dark:text-slate-200 dark:placeholder:text-slate-600 dark:hover:border-slate-700 dark:focus:bg-slate-800 dark:focus:ring-blue-900"
                     />
                   </td>
+
+                  {/* Quick Row Actions */}
+                  <td className="px-2 py-1.5 text-right">
+                    <div className="flex items-center justify-end gap-1 opacity-60 transition-opacity group-hover:opacity-100">
+                      {prevHasData && (
+                        <button
+                          type="button"
+                          onClick={() => copyFromPrevious(idx)}
+                          className="rounded p-1 text-slate-400 hover:bg-slate-200 hover:text-slate-700 dark:hover:bg-slate-700 dark:hover:text-slate-200"
+                          title="Copy from previous hour"
+                        >
+                          <Copy className="h-3.5 w-3.5" />
+                        </button>
+                      )}
+                      {hasData && (
+                        <button
+                          type="button"
+                          onClick={() => clearRow(entry.hourSlot)}
+                          className="rounded p-1 text-slate-400 hover:bg-rose-50 hover:text-rose-600 dark:hover:bg-rose-950 dark:hover:text-rose-400"
+                          title="Clear hour"
+                        >
+                          <RotateCcw className="h-3.5 w-3.5" />
+                        </button>
+                      )}
+                    </div>
+                  </td>
                 </tr>
               );
             })}
@@ -293,10 +352,12 @@ export const DailyGrid: React.FC<DailyGridProps> = ({
                 <CategoryPicker
                   selected={entry.categories}
                   availableCategories={availableCategories}
+                  categoryColors={categoryColors}
                   onChange={(categories) =>
                     onUpdateEntry(entry.hourSlot, { categories })
                   }
                   onAddCategory={onAddCategory}
+                  onManageCategories={onManageCategories}
                 />
                 <div className="flex flex-wrap items-center gap-1">
                   {FOCUS_LEVELS.map((level) => {

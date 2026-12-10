@@ -7,6 +7,8 @@ import {
 } from './date';
 import {
   computeDailyMetrics,
+  computeFocusStreak,
+  computeMonthlyLeakInsights,
   computeMonthlyMetrics,
   flattenHourlyHistory,
 } from './metrics';
@@ -16,6 +18,7 @@ import {
   exportHourlyCsv,
   mergeImportedHourlyCsv,
   parseImportedJson,
+  renameCategoryInData,
   syncLogSlots,
 } from './storage';
 import { DEFAULT_SETTINGS, type RhythmLogData } from '../types/log';
@@ -125,6 +128,35 @@ describe('metrics calculations', () => {
     expect(monthly.flawHours).toBe(1);
     expect(monthly.alignmentPct).toBe(50);
   });
+
+  it('computes focus streak and monthly leak insights', () => {
+    const d1 = createEmptyDailyLog(4, 21);
+    d1.entries[3].focus = 'High Focus';
+    d1.entries[4].focus = 'High Focus';
+    d1.entries[9].alignment = 'Flaw / Leak';
+    d1.entries[9].categories = ['Leisure / Distraction'];
+    d1.retrospection.flawBottleneck = 'Post-lunch drift';
+    d1.retrospection.tomorrowsAdjustment = 'Take a 10m walk';
+
+    const d2 = createEmptyDailyLog(4, 21);
+    d2.entries[3].focus = 'High Focus';
+    d2.entries[4].focus = 'High Focus';
+    d2.entries[9].alignment = 'Flaw / Leak';
+    d2.entries[9].categories = ['Leisure / Distraction'];
+
+    const logs = { '2026-12-09': d1, '2026-12-10': d2 };
+    expect(computeFocusStreak(logs, 2, '2026-12-10')).toBe(2);
+
+    const insights = computeMonthlyLeakInsights(logs, '2026-12');
+    expect(insights.topLeakHours[0]).toEqual({
+      hourSlot: '1:00 PM - 2:00 PM',
+      count: 2,
+    });
+    expect(insights.topLeakCategories[0].label).toBe('Leisure / Distraction');
+    expect(insights.recentReflections[0].tomorrowsAdjustment).toBe(
+      'Take a 10m walk'
+    );
+  });
 });
 
 describe('storage, sync, and export/import', () => {
@@ -179,5 +211,31 @@ describe('storage, sync, and export/import', () => {
     expect(rows[0].task).toBe('Write "clean" code, tests');
     expect(rows[0].categories).toEqual(['Deep Work', 'Learning / Reading']);
     expect(rows[0].notes).toBe('No leaks, felt great');
+  });
+
+  it('renames a category across settings, colors, and existing daily logs', () => {
+    const log = createEmptyDailyLog(4, 21);
+    log.entries[0].categories = ['Meetings / Admin', 'Deep Work'];
+    const data: RhythmLogData = {
+      settings: {
+        ...DEFAULT_SETTINGS,
+        categories: [...DEFAULT_SETTINGS.categories],
+        categoryColors: { 'Meetings / Admin': 'teal' },
+      },
+      dailyLogs: { '2026-12-10': log },
+    };
+
+    const updated = renameCategoryInData(
+      data,
+      'Meetings / Admin',
+      'Meetings & Ops'
+    );
+    expect(updated.settings.categories).toContain('Meetings & Ops');
+    expect(updated.settings.categories).not.toContain('Meetings / Admin');
+    expect(updated.settings.categoryColors?.['Meetings & Ops']).toBe('teal');
+    expect(updated.dailyLogs['2026-12-10'].entries[0].categories).toEqual([
+      'Meetings & Ops',
+      'Deep Work',
+    ]);
   });
 });

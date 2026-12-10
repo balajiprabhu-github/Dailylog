@@ -11,6 +11,7 @@ import { getLocalDateString } from '../utils/date';
 import { generateSampleData } from '../utils/sampleData';
 import {
   loadData,
+  renameCategoryInData,
   saveData,
   syncLogSlots,
 } from '../utils/storage';
@@ -147,7 +148,7 @@ export function useRhythmLog() {
     }));
   }, []);
 
-  const addCustomCategory = useCallback((rawName: string) => {
+  const addCustomCategory = useCallback((rawName: string, colorKey?: string) => {
     const trimmed = rawName.trim();
     if (!trimmed) return;
     setData((prev) => {
@@ -158,24 +159,56 @@ export function useRhythmLog() {
       ) {
         return prev;
       }
+      const nextColors =
+        colorKey && colorKey.trim()
+          ? { ...(prev.settings.categoryColors ?? {}), [trimmed]: colorKey }
+          : prev.settings.categoryColors;
       return {
         ...prev,
         settings: {
           ...prev.settings,
           categories: [...prev.settings.categories, trimmed],
+          ...(nextColors ? { categoryColors: nextColors } : {}),
         },
       };
     });
   }, []);
 
-  const removeCustomCategory = useCallback((name: string) => {
+  const renameCategory = useCallback((oldName: string, newName: string) => {
+    setData((prev) => renameCategoryInData(prev, oldName, newName));
+  }, []);
+
+  const updateCategoryColor = useCallback((name: string, colorKey: string) => {
     setData((prev) => ({
       ...prev,
       settings: {
         ...prev.settings,
-        categories: prev.settings.categories.filter((c) => c !== name),
+        categoryColors: {
+          ...(prev.settings.categoryColors ?? {}),
+          [name]: colorKey,
+        },
       },
     }));
+  }, []);
+
+  const removeCustomCategory = useCallback((name: string) => {
+    setData((prev) => {
+      if (prev.settings.categories.length <= 1) return prev;
+      const nextColors = prev.settings.categoryColors
+        ? { ...prev.settings.categoryColors }
+        : undefined;
+      if (nextColors) {
+        delete nextColors[name];
+      }
+      return {
+        ...prev,
+        settings: {
+          ...prev.settings,
+          categories: prev.settings.categories.filter((c) => c !== name),
+          ...(nextColors ? { categoryColors: nextColors } : {}),
+        },
+      };
+    });
   }, []);
 
   const importData = useCallback((nextData: RhythmLogData) => {
@@ -208,6 +241,8 @@ export function useRhythmLog() {
     updateRetrospection,
     updateSettings,
     addCustomCategory,
+    renameCategory,
+    updateCategoryColor,
     removeCustomCategory,
     importData,
     loadSample,

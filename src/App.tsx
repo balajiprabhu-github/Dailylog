@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useMemo, useState } from 'react';
 import {
   Clock,
   History,
@@ -11,6 +11,8 @@ import {
 } from 'lucide-react';
 import type { AppView } from './types/log';
 import { useRhythmLog } from './hooks/useRhythmLog';
+import { shiftDate } from './utils/date';
+import { computeFocusStreak } from './utils/metrics';
 import { DailyLogView } from './components/DailyLogView';
 import { HistoryView } from './components/HistoryView';
 import { MonthlyView } from './components/MonthlyView';
@@ -29,6 +31,8 @@ export function App() {
     updateRetrospection,
     updateSettings,
     addCustomCategory,
+    renameCategory,
+    updateCategoryColor,
     removeCustomCategory,
     importData,
     loadSample,
@@ -39,6 +43,20 @@ export function App() {
   const [settingsOpen, setSettingsOpen] = useState(false);
 
   const activeLog = getLogForDate(activeDate);
+  const yesterdayDate = shiftDate(todayDate, -1);
+  const yesterdaysAdjustment =
+    data.dailyLogs[yesterdayDate]?.retrospection?.tomorrowsAdjustment?.trim() ??
+    '';
+
+  const focusStreak = useMemo(
+    () =>
+      computeFocusStreak(
+        data.dailyLogs,
+        data.settings.targetFocusHours,
+        todayDate
+      ),
+    [data.dailyLogs, data.settings.targetFocusHours, todayDate]
+  );
 
   const isDarkActive =
     data.settings.theme === 'dark' ||
@@ -154,6 +172,8 @@ export function App() {
             todayDate={todayDate}
             log={activeLog}
             settings={data.settings}
+            focusStreak={focusStreak}
+            yesterdaysAdjustment={yesterdaysAdjustment}
             onChangeDate={setActiveDate}
             onUpdateTargetFocus={(hours) =>
               updateSettings({ targetFocusHours: hours })
@@ -165,6 +185,7 @@ export function App() {
               updateRetrospection(activeDate, patch)
             }
             onAddCategory={addCustomCategory}
+            onManageCategories={() => setSettingsOpen(true)}
           />
         )}
 
@@ -191,6 +212,8 @@ export function App() {
         onClose={() => setSettingsOpen(false)}
         onUpdateSettings={updateSettings}
         onAddCategory={addCustomCategory}
+        onRenameCategory={renameCategory}
+        onUpdateCategoryColor={updateCategoryColor}
         onRemoveCategory={removeCustomCategory}
         onLoadSample={loadSample}
         onClearAll={clearAllData}
