@@ -8,6 +8,7 @@ import {
   X,
   Sun,
   Moon,
+  Loader2,
 } from 'lucide-react';
 import type { AppView } from './types/log';
 import { useRhythmLog } from './hooks/useRhythmLog';
@@ -18,6 +19,7 @@ import { HistoryView } from './components/HistoryView';
 import { MonthlyView } from './components/MonthlyView';
 import { SettingsModal } from './components/SettingsModal';
 import { AccountMenu } from './components/AccountMenu';
+import { SignInScreen } from './components/SignInScreen';
 
 export function App() {
   const {
@@ -76,6 +78,27 @@ export function App() {
   const toggleTheme = () => {
     updateSettings({ theme: isDarkActive ? 'light' : 'dark' });
   };
+
+  if (isFirebaseConfigured && authLoading) {
+    return (
+      <div className="flex min-h-screen flex-col items-center justify-center gap-3 bg-slate-50 text-slate-600 dark:bg-slate-950 dark:text-slate-300">
+        <Loader2 className="h-6 w-6 animate-spin text-blue-600 dark:text-blue-400" />
+        <p className="text-xs font-medium">Loading your RhythmLog…</p>
+      </div>
+    );
+  }
+
+  if (isFirebaseConfigured && !user) {
+    return (
+      <SignInScreen
+        isDarkActive={isDarkActive}
+        onToggleTheme={toggleTheme}
+        onSignIn={signInWithGoogle}
+        authError={authError}
+        onDismissError={dismissAuthError}
+      />
+    );
+  }
 
   const navItems: { id: AppView; label: string; icon: typeof Clock }[] = [
     { id: 'daily', label: 'Daily Log', icon: Clock },
