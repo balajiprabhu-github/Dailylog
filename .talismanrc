@@ -32,5 +32,5 @@ fileignoreconfig:
 - filename: src/components/AccountMenu.tsx
   checksum: 86187c327cb742f0e1a40429a627e75dcd013aeea1d3cededacad0d570eeca5c
 - filename: src/lib/firebase.ts
-  checksum: 103afdf5515bc7c6eb410f6ad348db962f343c3a20835f45428e5c22e9c2f76a
+  checksum: 1c57babd6d95b0efa0511b5ea6f2ee961a9537547872a423994ed75ddf6c803c
 version: "1.0"
