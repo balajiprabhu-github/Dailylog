@@ -17,10 +17,19 @@ import { DailyLogView } from './components/DailyLogView';
 import { HistoryView } from './components/HistoryView';
 import { MonthlyView } from './components/MonthlyView';
 import { SettingsModal } from './components/SettingsModal';
+import { AccountMenu } from './components/AccountMenu';
 
 export function App() {
   const {
     data,
+    user,
+    authLoading,
+    authError,
+    syncStatus,
+    isFirebaseConfigured,
+    signInWithGoogle,
+    signOutUser,
+    dismissAuthError,
     todayDate,
     activeDate,
     setActiveDate,
@@ -122,6 +131,14 @@ export function App() {
           </nav>
 
           <div className="flex items-center gap-2">
+            <AccountMenu
+              user={user}
+              authLoading={authLoading}
+              syncStatus={syncStatus}
+              isConfigured={isFirebaseConfigured}
+              onSignIn={signInWithGoogle}
+              onSignOut={signOutUser}
+            />
             <button
               type="button"
               onClick={toggleTheme}
@@ -150,6 +167,18 @@ export function App() {
 
       {/* Main Content */}
       <main className="mx-auto max-w-7xl px-4 py-6 sm:px-6">
+        {authError && (
+          <div className="mb-4 flex items-center justify-between rounded-xl border border-rose-200 bg-rose-50 px-4 py-2.5 text-xs font-medium text-rose-800 dark:border-rose-800 dark:bg-rose-950/60 dark:text-rose-200">
+            <span>{authError}</span>
+            <button
+              type="button"
+              onClick={dismissAuthError}
+              className="rounded p-0.5 hover:bg-rose-100 dark:hover:bg-rose-900"
+            >
+              <X className="h-3.5 w-3.5" />
+            </button>
+          </div>
+        )}
         {rolloverNotice && (
           <div className="mb-4 flex items-center justify-between rounded-xl border border-blue-200 bg-blue-50 px-4 py-2.5 text-xs font-medium text-blue-800 dark:border-blue-800 dark:bg-blue-950/60 dark:text-blue-200">
             <span className="flex items-center gap-2">

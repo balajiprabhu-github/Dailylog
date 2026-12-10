@@ -1,6 +1,10 @@
 fileignoreconfig:
+- filename: .env.example
+  checksum: d268f537017adf3aa027f4b231047dd501f7a8423d34a215d8c9047ee66a7f92
+- filename: .github/workflows/deploy.yml
+  checksum: 8af79f2e36a79989c4f5bccfc64f542fc4d203b0d041245ca43da6738e955886
 - filename: package-lock.json
-  checksum: 8281113677c5e6b5c92cf846352d5a921acfe1788e30c60f32ed483457dcfaaf
+  checksum: e5eff96cf9134d4b00290daacb6d0ab8b5e57aa7a9bb0ec0ca3f244bebb0cce7
 - filename: src/components/CategoryPicker.tsx
   checksum: 2ba5b326931938bef847f9fc06be398cd5f14293cb78f3402a7eede5d1a5b99b
 - filename: src/App.tsx
@@ -16,13 +20,17 @@ fileignoreconfig:
 - filename: src/components/MonthlyView.tsx
   checksum: 1a88fffa8368739321b28215f932b09f0b98817c52cc9fa3151ffa6f8018d968
 - filename: src/utils/storage.ts
-  checksum: a112c8b6506f0be07ef999075f255ee9946f9293d70b7ad6ca2ba158f03e1d1c
+  checksum: d33d6dc17455e441248ccf33a9edc243553072514b9cb981751b19a675b615bb
 - filename: src/components/DailyLogView.tsx
   checksum: 33b5585cd92f4d12562eaa5d632dce79c2f94eae6ef1a892dbe18d234a594b99
 - filename: src/components/HistoryView.tsx
   checksum: c51fbdcb8d31a29f42e62936dfa9d2151eda2f30df34a2fead77a3a17fbab769
 - filename: src/hooks/useRhythmLog.ts
-  checksum: e0e5f3ac81352f3bd6fe8fc96cfed536bfeb231a0f5f340363a74651ed189a04
+  checksum: 63ef7d4c18f330ca3dd3613157b91d5dc863b6f80daf2bf7b833e75c4114962b
 - filename: src/utils/colors.ts
   checksum: 8c2fdea6233ca2b8c303f7ebaeb8e9ea335ea24ee9981943c6580afb39f79deb
+- filename: src/components/AccountMenu.tsx
+  checksum: 86187c327cb742f0e1a40429a627e75dcd013aeea1d3cededacad0d570eeca5c
+- filename: src/lib/firebase.ts
+  checksum: 103afdf5515bc7c6eb410f6ad348db962f343c3a20835f45428e5c22e9c2f76a
 version: "1.0"

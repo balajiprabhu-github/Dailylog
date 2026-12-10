@@ -68,9 +68,9 @@ export function syncLogSlots(
   };
 }
 
-export function loadData(): RhythmLogData {
+export function loadData(storageKey: string = STORAGE_KEY): RhythmLogData {
   try {
-    const raw = localStorage.getItem(STORAGE_KEY);
+    const raw = localStorage.getItem(storageKey);
     if (!raw) {
       return {
         settings: { ...DEFAULT_SETTINGS, categories: [...DEFAULT_CATEGORIES] },
@@ -87,9 +87,12 @@ export function loadData(): RhythmLogData {
   }
 }
 
-export function saveData(data: RhythmLogData): void {
+export function saveData(
+  data: RhythmLogData,
+  storageKey: string = STORAGE_KEY
+): void {
   try {
-    localStorage.setItem(STORAGE_KEY, JSON.stringify(data));
+    localStorage.setItem(storageKey, JSON.stringify(data));
   } catch {
     // Ignore storage quota errors in restricted environments
   }
