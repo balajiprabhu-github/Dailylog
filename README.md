@@ -1,4 +1,4 @@
-# Dailylog (RhythmLog)
+# DayAudit (Dailylog)
 
 A low-cognitive-load, 17-hour daily habit & time retrospection web app built with React, TypeScript, Vite, and Tailwind CSS.
 
