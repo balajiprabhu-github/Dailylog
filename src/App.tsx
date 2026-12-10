@@ -1,0 +1,202 @@
+import { useState } from 'react';
+import {
+  Clock,
+  History,
+  BarChart3,
+  Settings,
+  Sparkles,
+  X,
+  Sun,
+  Moon,
+} from 'lucide-react';
+import type { AppView } from './types/log';
+import { useRhythmLog } from './hooks/useRhythmLog';
+import { DailyLogView } from './components/DailyLogView';
+import { HistoryView } from './components/HistoryView';
+import { MonthlyView } from './components/MonthlyView';
+import { SettingsModal } from './components/SettingsModal';
+
+export function App() {
+  const {
+    data,
+    todayDate,
+    activeDate,
+    setActiveDate,
+    rolloverNotice,
+    dismissRolloverNotice,
+    getLogForDate,
+    updateEntry,
+    updateRetrospection,
+    updateSettings,
+    addCustomCategory,
+    removeCustomCategory,
+    importData,
+    loadSample,
+    clearAllData,
+  } = useRhythmLog();
+
+  const [view, setView] = useState<AppView>('daily');
+  const [settingsOpen, setSettingsOpen] = useState(false);
+
+  const activeLog = getLogForDate(activeDate);
+
+  const isDarkActive =
+    data.settings.theme === 'dark' ||
+    (data.settings.theme !== 'light' &&
+      typeof window !== 'undefined' &&
+      window.matchMedia('(prefers-color-scheme: dark)').matches);
+
+  const toggleTheme = () => {
+    updateSettings({ theme: isDarkActive ? 'light' : 'dark' });
+  };
+
+  const navItems: { id: AppView; label: string; icon: typeof Clock }[] = [
+    { id: 'daily', label: 'Daily Log', icon: Clock },
+    { id: 'history', label: 'History Archive', icon: History },
+    { id: 'monthly', label: 'Monthly Analysis', icon: BarChart3 },
+  ];
+
+  return (
+    <div className="min-h-screen bg-slate-50 text-slate-900 transition-colors dark:bg-slate-950 dark:text-slate-100">
+      {/* Top Navigation */}
+      <header className="sticky top-0 z-20 border-b border-slate-200 bg-white/90 backdrop-blur-md dark:border-slate-800 dark:bg-slate-900/90">
+        <div className="mx-auto flex max-w-7xl flex-wrap items-center justify-between gap-3 px-4 py-3 sm:px-6">
+          <div className="flex items-center gap-2.5">
+            <div className="flex h-8 w-8 items-center justify-center rounded-lg bg-slate-900 text-white shadow-xs dark:bg-blue-600">
+              <Clock className="h-4 w-4 text-blue-400 dark:text-white" />
+            </div>
+            <div>
+              <h1 className="text-sm font-bold tracking-tight text-slate-900 dark:text-slate-100">
+                RhythmLog
+              </h1>
+              <p className="text-[11px] text-slate-500 dark:text-slate-400">
+                Daily Habit &amp; Time Retrospection
+              </p>
+            </div>
+          </div>
+
+          <nav className="flex items-center gap-1 rounded-xl border border-slate-200 bg-slate-100/80 p-1 dark:border-slate-800 dark:bg-slate-800/80">
+            {navItems.map((item) => {
+              const Icon = item.icon;
+              const active = view === item.id;
+              return (
+                <button
+                  key={item.id}
+                  type="button"
+                  onClick={() => setView(item.id)}
+                  className={`inline-flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-semibold transition ${
+                    active
+                      ? 'bg-white text-slate-900 shadow-xs dark:bg-slate-900 dark:text-slate-100'
+                      : 'text-slate-600 hover:text-slate-900 dark:text-slate-400 dark:hover:text-slate-200'
+                  }`}
+                >
+                  <Icon
+                    className={`h-3.5 w-3.5 ${
+                      active
+                        ? 'text-blue-600 dark:text-blue-400'
+                        : 'text-slate-400 dark:text-slate-500'
+                    }`}
+                  />
+                  <span>{item.label}</span>
+                </button>
+              );
+            })}
+          </nav>
+
+          <div className="flex items-center gap-2">
+            <button
+              type="button"
+              onClick={toggleTheme}
+              className="inline-flex items-center justify-center rounded-lg border border-slate-200 bg-white p-1.5 text-slate-600 transition hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-300 dark:hover:bg-slate-700"
+              title={isDarkActive ? 'Switch to light mode' : 'Switch to dark mode'}
+              aria-label="Toggle color theme"
+            >
+              {isDarkActive ? (
+                <Sun className="h-4 w-4 text-amber-400" />
+              ) : (
+                <Moon className="h-4 w-4 text-slate-600" />
+              )}
+            </button>
+            <button
+              type="button"
+              onClick={() => setSettingsOpen(true)}
+              className="inline-flex items-center gap-1.5 rounded-lg border border-slate-200 bg-white px-3 py-1.5 text-xs font-medium text-slate-700 transition hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200 dark:hover:bg-slate-700"
+              title="Settings"
+            >
+              <Settings className="h-3.5 w-3.5 text-slate-500 dark:text-slate-400" />
+              <span className="hidden sm:inline">Settings</span>
+            </button>
+          </div>
+        </div>
+      </header>
+
+      {/* Main Content */}
+      <main className="mx-auto max-w-7xl px-4 py-6 sm:px-6">
+        {rolloverNotice && (
+          <div className="mb-4 flex items-center justify-between rounded-xl border border-blue-200 bg-blue-50 px-4 py-2.5 text-xs font-medium text-blue-800 dark:border-blue-800 dark:bg-blue-950/60 dark:text-blue-200">
+            <span className="flex items-center gap-2">
+              <Sparkles className="h-4 w-4 text-blue-600 dark:text-blue-400" />
+              {rolloverNotice}
+            </span>
+            <button
+              type="button"
+              onClick={dismissRolloverNotice}
+              className="rounded p-0.5 hover:bg-blue-100 dark:hover:bg-blue-900"
+            >
+              <X className="h-3.5 w-3.5" />
+            </button>
+          </div>
+        )}
+
+        {view === 'daily' && (
+          <DailyLogView
+            activeDate={activeDate}
+            todayDate={todayDate}
+            log={activeLog}
+            settings={data.settings}
+            onChangeDate={setActiveDate}
+            onUpdateTargetFocus={(hours) =>
+              updateSettings({ targetFocusHours: hours })
+            }
+            onUpdateEntry={(hourSlot, patch) =>
+              updateEntry(activeDate, hourSlot, patch)
+            }
+            onUpdateRetrospection={(patch) =>
+              updateRetrospection(activeDate, patch)
+            }
+            onAddCategory={addCustomCategory}
+          />
+        )}
+
+        {view === 'history' && (
+          <HistoryView
+            data={data}
+            onJumpToDate={(date) => {
+              setActiveDate(date);
+              setView('daily');
+            }}
+            onImportData={importData}
+            onLoadSample={loadSample}
+          />
+        )}
+
+        {view === 'monthly' && (
+          <MonthlyView data={data} onLoadSample={loadSample} />
+        )}
+      </main>
+
+      <SettingsModal
+        open={settingsOpen}
+        settings={data.settings}
+        onClose={() => setSettingsOpen(false)}
+        onUpdateSettings={updateSettings}
+        onAddCategory={addCustomCategory}
+        onRemoveCategory={removeCustomCategory}
+        onLoadSample={loadSample}
+        onClearAll={clearAllData}
+      />
+    </div>
+  );
+}
+
+export default App;

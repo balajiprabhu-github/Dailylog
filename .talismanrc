@@ -1,0 +1,24 @@
+fileignoreconfig:
+- filename: package-lock.json
+  checksum: 8281113677c5e6b5c92cf846352d5a921acfe1788e30c60f32ed483457dcfaaf
+- filename: src/components/CategoryPicker.tsx
+  checksum: 2ba5b326931938bef847f9fc06be398cd5f14293cb78f3402a7eede5d1a5b99b
+- filename: src/App.tsx
+  checksum: 8eacf62c6e0cbb4cb087afe8be5f957fa4954e6c5c41185a84a2c342287eb96d
+- filename: src/components/SettingsModal.tsx
+  checksum: a68070a4319d2e04fb7815694fedd59b0c64373e7ba7249b750d9c8aceb11ca4
+- filename: src/components/HorizontalBarChart.tsx
+  checksum: 25c7ad5252c6458d7aad804fa341a85d7dba176830d1df320f08ac38c01fa38a
+- filename: src/utils/metrics.ts
+  checksum: b9faadc5fe277bcbb5b035d4370c00283eeb3b8f08b121cf73ea636bf1b98e78
+- filename: src/components/DailyGrid.tsx
+  checksum: 7f5852565c1ace4ede15a32109304fe3c1bc3462b94f1ddab445296c060d7abb
+- filename: src/components/MonthlyView.tsx
+  checksum: 8d5ce88cc072ea6dd3a4ddd2ca81d644501b12feb8271bd426f3940f003e7a39
+- filename: src/utils/storage.ts
+  checksum: a112c8b6506f0be07ef999075f255ee9946f9293d70b7ad6ca2ba158f03e1d1c
+- filename: src/components/DailyLogView.tsx
+  checksum: 33b5585cd92f4d12562eaa5d632dce79c2f94eae6ef1a892dbe18d234a594b99
+- filename: src/components/HistoryView.tsx
+  checksum: c51fbdcb8d31a29f42e62936dfa9d2151eda2f30df34a2fead77a3a17fbab769
+version: "1.0"
