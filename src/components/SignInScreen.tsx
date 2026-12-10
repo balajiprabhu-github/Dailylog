@@ -1,5 +1,6 @@
 import React from 'react';
-import { Clock, ShieldCheck, BarChart3, Sparkles, Sun, Moon, X } from 'lucide-react';
+import { ShieldCheck, BarChart3, Sparkles, Sun, Moon, X } from 'lucide-react';
+import { BrandLogo } from './BrandLogo';
 
 interface SignInScreenProps {
   isDarkActive: boolean;
@@ -35,9 +36,7 @@ export const SignInScreen: React.FC<SignInScreenProps> = ({
       <div className="w-full max-w-md rounded-2xl border border-slate-200 bg-white p-8 shadow-lg dark:border-slate-800 dark:bg-slate-900">
         {/* Brand */}
         <div className="flex flex-col items-center text-center">
-          <div className="flex h-12 w-12 items-center justify-center rounded-xl bg-slate-900 text-white shadow-sm dark:bg-blue-600">
-            <Clock className="h-6 w-6 text-blue-400 dark:text-white" />
-          </div>
+          <BrandLogo className="h-12 w-12 rounded-xl shadow-sm" />
           <h1 className="mt-4 text-xl font-bold tracking-tight text-slate-900 dark:text-slate-100">
             RhythmLog
           </h1>

@@ -20,6 +20,7 @@ import { MonthlyView } from './components/MonthlyView';
 import { SettingsModal } from './components/SettingsModal';
 import { AccountMenu } from './components/AccountMenu';
 import { SignInScreen } from './components/SignInScreen';
+import { BrandLogo } from './components/BrandLogo';
 
 export function App() {
   const {
@@ -112,9 +113,7 @@ export function App() {
       <header className="sticky top-0 z-20 border-b border-slate-200 bg-white/90 backdrop-blur-md dark:border-slate-800 dark:bg-slate-900/90">
         <div className="mx-auto flex max-w-7xl flex-wrap items-center justify-between gap-3 px-4 py-3 sm:px-6">
           <div className="flex items-center gap-2.5">
-            <div className="flex h-8 w-8 items-center justify-center rounded-lg bg-slate-900 text-white shadow-xs dark:bg-blue-600">
-              <Clock className="h-4 w-4 text-blue-400 dark:text-white" />
-            </div>
+            <BrandLogo className="h-8 w-8 shrink-0 rounded-lg shadow-xs" />
             <div>
               <h1 className="text-sm font-bold tracking-tight text-slate-900 dark:text-slate-100">
                 RhythmLog
