@@ -33,4 +33,18 @@ fileignoreconfig:
   checksum: 86187c327cb742f0e1a40429a627e75dcd013aeea1d3cededacad0d570eeca5c
 - filename: src/lib/firebase.ts
   checksum: 1c57babd6d95b0efa0511b5ea6f2ee961a9537547872a423994ed75ddf6c803c
+- filename: src/hooks/useHousehold.ts
+  checksum: 0fb09fee5ffce64c27b1f8e475d675a86491fe03a6ec2a0de68ec4874a974b83
+- filename: src/components/routines/HouseholdSetupCard.tsx
+  checksum: 180242a078b36b098141b35aa7a7283125bc9a6f977f4a1b0bb3ac9cd2f982ee
+- filename: src/components/routines/TodayCheckInView.tsx
+  checksum: c279e4eb574e94d604fdba5ac5147b79af21d2bc295a0ea4e8c4f0d3fa36fd57
+- filename: src/utils/routinesMetrics.ts
+  checksum: 340ef6bbf685974ae689c03644ed7c2812f555334e8b2c930dc55c4cc1d729a5
+- filename: src/components/routines/RoutineManagerView.tsx
+  checksum: 106688aee73deab01ae031e743a6f2708f01be03c8b7b3b87e00a01bfcc823cc
+- filename: src/components/routines/HouseholdDashboardView.tsx
+  checksum: 46d1dec4a89c173c1ef9735ec7246830a28150b428842966298b79b600372fbb
+- filename: src/components/routines/WeeklyGridView.tsx
+  checksum: a731a2aadb5ffb3c7ca30743aabdf5d5a9702b2d6f0f0a78b23c1b382b5cd89e
 version: "1.0"

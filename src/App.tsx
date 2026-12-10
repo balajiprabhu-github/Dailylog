@@ -9,6 +9,7 @@ import {
   Sun,
   Moon,
   Loader2,
+  Users,
 } from 'lucide-react';
 import type { AppView } from './types/log';
 import { useRhythmLog } from './hooks/useRhythmLog';
@@ -21,6 +22,7 @@ import { SettingsModal } from './components/SettingsModal';
 import { AccountMenu } from './components/AccountMenu';
 import { SignInScreen } from './components/SignInScreen';
 import { BrandLogo } from './components/BrandLogo';
+import { RoutinesHubView } from './components/routines/RoutinesHubView';
 
 export function App() {
   const {
@@ -103,6 +105,7 @@ export function App() {
 
   const navItems: { id: AppView; label: string; icon: typeof Clock }[] = [
     { id: 'daily', label: 'Daily Log', icon: Clock },
+    { id: 'routines', label: 'Partner Routines', icon: Users },
     { id: 'history', label: 'History Archive', icon: History },
     { id: 'monthly', label: 'Monthly Analysis', icon: BarChart3 },
   ];
@@ -239,6 +242,8 @@ export function App() {
             onManageCategories={() => setSettingsOpen(true)}
           />
         )}
+
+        {view === 'routines' && <RoutinesHubView user={user} />}
 
         {view === 'history' && (
           <HistoryView
