@@ -307,6 +307,24 @@ export function useHousehold(user: User | null) {
     [household, saveRoutines]
   );
 
+  const moveRoutine = useCallback(
+    async (fromId: string, toId: string) => {
+      if (!household || fromId === toId) return;
+      const sorted = [...household.routines].sort(
+        (a, b) => a.sortOrder - b.sortOrder
+      );
+      const fromIdx = sorted.findIndex((r) => r.id === fromId);
+      const toIdx = sorted.findIndex((r) => r.id === toId);
+      if (fromIdx === -1 || toIdx === -1) return;
+      const copy = [...sorted];
+      const [moved] = copy.splice(fromIdx, 1);
+      copy.splice(toIdx, 0, moved);
+      const reindexed = copy.map((r, i) => ({ ...r, sortOrder: i }));
+      await saveRoutines(reindexed);
+    },
+    [household, saveRoutines]
+  );
+
   const deleteRoutine = useCallback(
     async (id: string) => {
       if (!household) return;
@@ -330,6 +348,7 @@ export function useHousehold(user: User | null) {
     addRoutine,
     updateRoutine,
     reorderRoutine,
+    moveRoutine,
     deleteRoutine,
   };
 }

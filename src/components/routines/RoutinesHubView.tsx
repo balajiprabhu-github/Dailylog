@@ -36,6 +36,7 @@ export const RoutinesHubView: React.FC<RoutinesHubViewProps> = ({ user }) => {
     addRoutine,
     updateRoutine,
     reorderRoutine,
+    moveRoutine,
     deleteRoutine,
   } = useHousehold(user);
 
@@ -195,6 +196,7 @@ export const RoutinesHubView: React.FC<RoutinesHubViewProps> = ({ user }) => {
           onAdd={addRoutine}
           onUpdate={updateRoutine}
           onReorder={reorderRoutine}
+          onMove={moveRoutine}
           onDelete={deleteRoutine}
         />
       )}

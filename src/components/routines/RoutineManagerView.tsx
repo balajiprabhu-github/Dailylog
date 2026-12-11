@@ -9,6 +9,7 @@ import {
   Pencil,
   Check,
   X,
+  GripVertical,
 } from 'lucide-react';
 import {
   ROUTINE_CATEGORIES,
@@ -28,6 +29,7 @@ interface RoutineManagerViewProps {
   }) => Promise<void>;
   onUpdate: (id: string, patch: Partial<RoutineItem>) => Promise<void>;
   onReorder: (id: string, direction: 'up' | 'down') => Promise<void>;
+  onMove: (fromId: string, toId: string) => Promise<void>;
   onDelete: (id: string) => Promise<void>;
 }
 
@@ -36,6 +38,7 @@ export const RoutineManagerView: React.FC<RoutineManagerViewProps> = ({
   onAdd,
   onUpdate,
   onReorder,
+  onMove,
   onDelete,
 }) => {
   const [title, setTitle] = useState('');
@@ -46,6 +49,8 @@ export const RoutineManagerView: React.FC<RoutineManagerViewProps> = ({
   const [editingId, setEditingId] = useState<string | null>(null);
   const [editTitle, setEditTitle] = useState('');
   const [editIcon, setEditIcon] = useState('');
+  const [draggedId, setDraggedId] = useState<string | null>(null);
+  const [dragOverId, setDragOverId] = useState<string | null>(null);
 
   const sorted = [...routines].sort((a, b) => a.sortOrder - b.sortOrder);
 
@@ -130,14 +135,56 @@ export const RoutineManagerView: React.FC<RoutineManagerViewProps> = ({
         <div className="divide-y divide-slate-100 dark:divide-slate-800">
           {sorted.map((r, idx) => {
             const isEditing = editingId === r.id;
+            const isDragging = draggedId === r.id;
+            const isDragOver = dragOverId === r.id && draggedId !== r.id;
             return (
               <div
                 key={r.id}
-                className={`flex flex-wrap items-center justify-between gap-3 px-4 py-3 ${
+                draggable={!isEditing}
+                onDragStart={(e) => {
+                  setDraggedId(r.id);
+                  e.dataTransfer.effectAllowed = 'move';
+                  e.dataTransfer.setData('text/plain', r.id);
+                }}
+                onDragOver={(e) => {
+                  e.preventDefault();
+                  e.dataTransfer.dropEffect = 'move';
+                  if (dragOverId !== r.id) setDragOverId(r.id);
+                }}
+                onDragLeave={() => {
+                  if (dragOverId === r.id) setDragOverId(null);
+                }}
+                onDrop={(e) => {
+                  e.preventDefault();
+                  const sourceId =
+                    draggedId || e.dataTransfer.getData('text/plain');
+                  if (sourceId && sourceId !== r.id) {
+                    void onMove(sourceId, r.id);
+                  }
+                  setDraggedId(null);
+                  setDragOverId(null);
+                }}
+                onDragEnd={() => {
+                  setDraggedId(null);
+                  setDragOverId(null);
+                }}
+                className={`flex flex-wrap items-center justify-between gap-3 px-4 py-3 transition ${
                   !r.isActive ? 'opacity-55' : ''
+                } ${isDragging ? 'opacity-40' : ''} ${
+                  isDragOver
+                    ? 'bg-blue-50/70 ring-2 ring-inset ring-blue-500 dark:bg-blue-950/40'
+                    : ''
                 }`}
               >
                 <div className="flex min-w-0 flex-1 items-center gap-3">
+                  {!isEditing && (
+                    <span
+                      className="cursor-grab text-slate-300 hover:text-slate-500 active:cursor-grabbing dark:text-slate-600 dark:hover:text-slate-400"
+                      title="Drag to reorder"
+                    >
+                      <GripVertical className="h-4 w-4" />
+                    </span>
+                  )}
                   {isEditing ? (
                     <div className="flex flex-1 items-center gap-2">
                       <input
