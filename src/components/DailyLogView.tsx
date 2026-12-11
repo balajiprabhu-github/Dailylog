@@ -33,6 +33,7 @@ interface DailyLogViewProps {
   onChangeDate: (date: string) => void;
   onUpdateTargetFocus: (hours: number) => void;
   onUpdateEntry: (hourSlot: string, patch: Partial<HourlyEntry>) => void;
+  onBulkUpdateEntries: (hourSlots: string[], patch: Partial<HourlyEntry>) => void;
   onUpdateRetrospection: (patch: Partial<DailyRetrospection>) => void;
   onAddCategory: (name: string) => void;
   onManageCategories: () => void;
@@ -48,6 +49,7 @@ export const DailyLogView: React.FC<DailyLogViewProps> = ({
   onChangeDate,
   onUpdateTargetFocus,
   onUpdateEntry,
+  onBulkUpdateEntries,
   onUpdateRetrospection,
   onAddCategory,
   onManageCategories,
@@ -181,6 +183,7 @@ export const DailyLogView: React.FC<DailyLogViewProps> = ({
         categoryColors={settings.categoryColors}
         isToday={isToday}
         onUpdateEntry={onUpdateEntry}
+        onBulkUpdateEntries={onBulkUpdateEntries}
         onAddCategory={onAddCategory}
         onManageCategories={onManageCategories}
       />

@@ -6,6 +6,7 @@ interface CategoryPickerProps {
   selected: string[];
   availableCategories: string[];
   categoryColors?: Record<string, string>;
+  placeholder?: string;
   onChange: (next: string[]) => void;
   onAddCategory: (name: string) => void;
   onManageCategories?: () => void;
@@ -15,6 +16,7 @@ export const CategoryPicker: React.FC<CategoryPickerProps> = ({
   selected,
   availableCategories,
   categoryColors,
+  placeholder = 'Select category…',
   onChange,
   onAddCategory,
   onManageCategories,
@@ -72,35 +74,38 @@ export const CategoryPicker: React.FC<CategoryPickerProps> = ({
       >
         {selected.length === 0 ? (
           <span className="flex w-full items-center justify-between text-slate-400 dark:text-slate-500">
-            <span>Select category…</span>
+            <span>{placeholder}</span>
             <ChevronDown className="h-3.5 w-3.5 shrink-0 text-slate-400 dark:text-slate-500" />
           </span>
         ) : (
-          <>
-            {selected.map((cat) => {
-              const style = getCategoryStyle(cat, categoryColors);
-              return (
-                <span
-                  key={cat}
-                  className={`inline-flex items-center gap-1 rounded-md border px-1.5 py-0.5 text-[11px] font-medium ${style.bg} ${style.text} ${style.border}`}
-                >
-                  {cat}
+          <div className="flex w-full items-center justify-between gap-1">
+            <div className="flex flex-wrap items-center gap-1">
+              {selected.map((cat) => {
+                const style = getCategoryStyle(cat, categoryColors);
+                return (
                   <span
-                    role="button"
-                    tabIndex={-1}
-                    aria-label={`Remove ${cat}`}
-                    onClick={(e) => {
-                      e.stopPropagation();
-                      toggleCategory(cat);
-                    }}
-                    className="rounded hover:bg-black/10"
+                    key={cat}
+                    className={`inline-flex items-center gap-1 rounded-md border px-1.5 py-0.5 text-[11px] font-medium ${style.bg} ${style.text} ${style.border}`}
                   >
-                    <X className="h-2.5 w-2.5" />
+                    {cat}
+                    <span
+                      role="button"
+                      tabIndex={-1}
+                      aria-label={`Remove ${cat}`}
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        toggleCategory(cat);
+                      }}
+                      className="rounded hover:bg-black/10 dark:hover:bg-white/10"
+                    >
+                      <X className="h-2.5 w-2.5" />
+                    </span>
                   </span>
-                </span>
-              );
-            })}
-          </>
+                );
+              })}
+            </div>
+            <ChevronDown className="h-3.5 w-3.5 shrink-0 text-slate-400 dark:text-slate-500" />
+          </div>
         )}
       </button>
 

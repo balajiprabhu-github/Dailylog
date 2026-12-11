@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from 'react';
-import { Copy, RotateCcw } from 'lucide-react';
+import { Copy, RotateCcw, CheckSquare, X } from 'lucide-react';
 import {
   ALIGNMENT_OPTIONS,
   FOCUS_LEVELS,
@@ -18,6 +18,7 @@ interface DailyGridProps {
   categoryColors?: Record<string, string>;
   isToday: boolean;
   onUpdateEntry: (hourSlot: string, patch: Partial<HourlyEntry>) => void;
+  onBulkUpdateEntries: (hourSlots: string[], patch: Partial<HourlyEntry>) => void;
   onAddCategory: (name: string) => void;
   onManageCategories: () => void;
 }
@@ -41,12 +42,43 @@ export const DailyGrid: React.FC<DailyGridProps> = ({
   categoryColors,
   isToday,
   onUpdateEntry,
+  onBulkUpdateEntries,
   onAddCategory,
   onManageCategories,
 }) => {
+  const [selectedSlots, setSelectedSlots] = useState<string[]>([]);
+  const [lastClickedIdx, setLastClickedIdx] = useState<number | null>(null);
   const [nowHourSlot, setNowHourSlot] = useState<string>(() =>
     formatHourSlot(new Date().getHours())
   );
+
+  const toggleSlotSelection = (idx: number, shiftKey: boolean) => {
+    const slot = entries[idx]?.hourSlot;
+    if (!slot) return;
+
+    if (shiftKey && lastClickedIdx !== null) {
+      const start = Math.min(lastClickedIdx, idx);
+      const end = Math.max(lastClickedIdx, idx);
+      const rangeSlots = entries.slice(start, end + 1).map((e) => e.hourSlot);
+      setSelectedSlots((prev) => Array.from(new Set([...prev, ...rangeSlots])));
+    } else {
+      setSelectedSlots((prev) =>
+        prev.includes(slot) ? prev.filter((s) => s !== slot) : [...prev, slot]
+      );
+    }
+    setLastClickedIdx(idx);
+  };
+
+  const allSelected =
+    entries.length > 0 && selectedSlots.length === entries.length;
+
+  const toggleAllSlots = () => {
+    if (allSelected) {
+      setSelectedSlots([]);
+    } else {
+      setSelectedSlots(entries.map((e) => e.hourSlot));
+    }
+  };
 
   useEffect(() => {
     if (!isToday) return;
@@ -101,13 +133,120 @@ export const DailyGrid: React.FC<DailyGridProps> = ({
   };
 
   return (
-    <div className="rounded-xl border border-slate-200 bg-white shadow-xs dark:border-slate-800 dark:bg-slate-900">
-      {/* Desktop Table View */}
-      <div className="hidden overflow-x-auto md:block">
-        <table className="w-full border-collapse text-left text-sm">
-          <thead>
-            <tr className="border-b border-slate-200 bg-slate-50/80 text-[11px] font-semibold uppercase tracking-wider text-slate-500 dark:border-slate-800 dark:bg-slate-800/60 dark:text-slate-400">
-              <th className="w-40 px-3 py-2.5">Hour</th>
+    <div className="space-y-2.5">
+      {/* Bulk Multi-Select Action Bar */}
+      {selectedSlots.length > 0 && (
+        <div className="flex flex-wrap items-center justify-between gap-2.5 rounded-xl border border-blue-200 bg-blue-50/90 px-3.5 py-2.5 shadow-xs dark:border-blue-800 dark:bg-blue-950/60">
+          <div className="flex items-center gap-2">
+            <CheckSquare className="h-4 w-4 text-blue-600 dark:text-blue-400" />
+            <span className="text-xs font-bold text-blue-900 dark:text-blue-100">
+              {selectedSlots.length}{' '}
+              {selectedSlots.length === 1 ? 'hour' : 'hours'} selected
+            </span>
+          </div>
+
+          <div className="flex flex-wrap items-center gap-2">
+            <div className="w-44">
+              <CategoryPicker
+                selected={[]}
+                availableCategories={availableCategories}
+                categoryColors={categoryColors}
+                placeholder="Apply category…"
+                onChange={(categories) => {
+                  if (categories.length > 0) {
+                    onBulkUpdateEntries(selectedSlots, { categories });
+                  }
+                }}
+                onAddCategory={onAddCategory}
+                onManageCategories={onManageCategories}
+              />
+            </div>
+
+            <div className="flex items-center gap-1 rounded-lg border border-blue-200 bg-white/80 p-1 dark:border-blue-800 dark:bg-slate-900/70">
+              {FOCUS_LEVELS.map((level) => {
+                const style = FOCUS_STYLES[level];
+                return (
+                  <button
+                    key={level}
+                    type="button"
+                    title={`Set ${level} for selected`}
+                    onClick={() =>
+                      onBulkUpdateEntries(selectedSlots, { focus: level })
+                    }
+                    className={`rounded px-1.5 py-0.5 text-[11px] font-medium transition hover:opacity-90 ${style.bg} ${style.text} border ${style.border}`}
+                  >
+                    {FOCUS_SHORT[level]}
+                  </button>
+                );
+              })}
+            </div>
+
+            <div className="flex items-center gap-1 rounded-lg border border-blue-200 bg-white/80 p-1 dark:border-blue-800 dark:bg-slate-900/70">
+              {ALIGNMENT_OPTIONS.map((opt) => {
+                const style = ALIGNMENT_STYLES[opt];
+                return (
+                  <button
+                    key={opt}
+                    type="button"
+                    title={`Set ${opt} for selected`}
+                    onClick={() =>
+                      onBulkUpdateEntries(selectedSlots, { alignment: opt })
+                    }
+                    className={`rounded px-1.5 py-0.5 text-[11px] font-medium transition hover:opacity-90 ${style.bg} ${style.text} border ${style.border}`}
+                  >
+                    {ALIGNMENT_SHORT[opt]}
+                  </button>
+                );
+              })}
+            </div>
+
+            <button
+              type="button"
+              onClick={() =>
+                onBulkUpdateEntries(selectedSlots, {
+                  task: '',
+                  categories: [],
+                  focus: '',
+                  alignment: '',
+                  notes: '',
+                })
+              }
+              className="inline-flex items-center gap-1 rounded-lg border border-rose-200 bg-white px-2 py-1 text-[11px] font-semibold text-rose-600 hover:bg-rose-50 dark:border-rose-800 dark:bg-slate-900 dark:text-rose-400 dark:hover:bg-rose-950"
+            >
+              <RotateCcw className="h-3 w-3" />
+              Clear
+            </button>
+
+            <button
+              type="button"
+              onClick={() => setSelectedSlots([])}
+              className="inline-flex items-center gap-1 rounded-lg border border-slate-200 bg-white px-2 py-1 text-[11px] font-medium text-slate-600 hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-300"
+              title="Deselect all"
+            >
+              <X className="h-3 w-3" />
+              Done
+            </button>
+          </div>
+        </div>
+      )}
+
+      <div className="rounded-xl border border-slate-200 bg-white shadow-xs dark:border-slate-800 dark:bg-slate-900">
+        {/* Desktop Table View */}
+        <div className="hidden overflow-x-auto md:block">
+          <table className="w-full border-collapse text-left text-sm">
+            <thead>
+              <tr className="border-b border-slate-200 bg-slate-50/80 text-[11px] font-semibold uppercase tracking-wider text-slate-500 dark:border-slate-800 dark:bg-slate-800/60 dark:text-slate-400">
+                <th className="w-9 px-3 py-2.5 text-center">
+                  <input
+                    type="checkbox"
+                    checked={allSelected}
+                    onChange={toggleAllSlots}
+                    aria-label="Select all hours"
+                    title="Select all hours (Shift+Click rows for range)"
+                    className="h-3.5 w-3.5 cursor-pointer rounded border-slate-300 accent-blue-600 dark:border-slate-600"
+                  />
+                </th>
+                <th className="w-40 px-3 py-2.5">Hour</th>
               <th className="min-w-[180px] px-3 py-2.5">Task / Activity</th>
               <th className="w-52 px-3 py-2.5">Category</th>
               <th className="w-48 px-3 py-2.5">Focus / Energy</th>
@@ -122,19 +261,38 @@ export const DailyGrid: React.FC<DailyGridProps> = ({
             {entries.map((entry, idx) => {
               const isCurrent = entry.hourSlot === currentHourSlot;
               const isFlaw = entry.alignment === 'Flaw / Leak';
+              const isSelected = selectedSlots.includes(entry.hourSlot);
               const hasData = isEntryLogged(entry) || entry.notes.trim() !== '';
               const prevHasData = idx > 0 && isEntryLogged(entries[idx - 1]);
               return (
                 <tr
                   key={entry.hourSlot}
                   className={`group transition-colors ${
-                    isCurrent
-                      ? 'bg-blue-50/50 dark:bg-blue-950/35'
-                      : isFlaw
-                        ? 'bg-rose-50/30 hover:bg-rose-50/50 dark:bg-rose-950/25 dark:hover:bg-rose-950/40'
-                        : 'hover:bg-slate-50/70 dark:hover:bg-slate-800/40'
+                    isSelected
+                      ? 'bg-blue-50/80 dark:bg-blue-950/50'
+                      : isCurrent
+                        ? 'bg-blue-50/50 dark:bg-blue-950/35'
+                        : isFlaw
+                          ? 'bg-rose-50/30 hover:bg-rose-50/50 dark:bg-rose-950/25 dark:hover:bg-rose-950/40'
+                          : 'hover:bg-slate-50/70 dark:hover:bg-slate-800/40'
                   }`}
                 >
+                  {/* Multi-select Checkbox */}
+                  <td className="px-3 py-2 text-center">
+                    <input
+                      type="checkbox"
+                      checked={isSelected}
+                      onChange={(e) =>
+                        toggleSlotSelection(
+                          idx,
+                          (e.nativeEvent as MouseEvent).shiftKey
+                        )
+                      }
+                      aria-label={`Select ${entry.hourSlot}`}
+                      className="h-3.5 w-3.5 cursor-pointer rounded border-slate-300 accent-blue-600 dark:border-slate-600"
+                    />
+                  </td>
+
                   {/* Hour */}
                   <td className="whitespace-nowrap px-3 py-2 font-medium text-slate-700 dark:text-slate-300">
                     <div className="flex items-center gap-1.5">
@@ -287,22 +445,37 @@ export const DailyGrid: React.FC<DailyGridProps> = ({
 
       {/* Mobile Compact Card View */}
       <div className="divide-y divide-slate-100 dark:divide-slate-800 md:hidden">
-        {entries.map((entry) => {
+        {entries.map((entry, idx) => {
           const isCurrent = entry.hourSlot === currentHourSlot;
           const isFlaw = entry.alignment === 'Flaw / Leak';
+          const isSelected = selectedSlots.includes(entry.hourSlot);
           return (
             <div
               key={entry.hourSlot}
               className={`space-y-2.5 p-3.5 ${
-                isCurrent
-                  ? 'bg-blue-50/50 dark:bg-blue-950/35'
-                  : isFlaw
-                    ? 'bg-rose-50/30 dark:bg-rose-950/25'
-                    : 'bg-white dark:bg-slate-900'
+                isSelected
+                  ? 'bg-blue-50/80 dark:bg-blue-950/50'
+                  : isCurrent
+                    ? 'bg-blue-50/50 dark:bg-blue-950/35'
+                    : isFlaw
+                      ? 'bg-rose-50/30 dark:bg-rose-950/25'
+                      : 'bg-white dark:bg-slate-900'
               }`}
             >
               <div className="flex items-center justify-between">
                 <div className="flex items-center gap-2">
+                  <input
+                    type="checkbox"
+                    checked={isSelected}
+                    onChange={(e) =>
+                      toggleSlotSelection(
+                        idx,
+                        (e.nativeEvent as MouseEvent).shiftKey
+                      )
+                    }
+                    aria-label={`Select ${entry.hourSlot}`}
+                    className="h-3.5 w-3.5 cursor-pointer rounded border-slate-300 accent-blue-600 dark:border-slate-600"
+                  />
                   <span className="text-xs font-semibold tabular-nums text-slate-800 dark:text-slate-200">
                     {entry.hourSlot}
                   </span>
@@ -397,6 +570,7 @@ export const DailyGrid: React.FC<DailyGridProps> = ({
             </div>
           );
         })}
+      </div>
       </div>
     </div>
   );

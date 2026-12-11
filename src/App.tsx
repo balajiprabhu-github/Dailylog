@@ -42,6 +42,7 @@ export function App() {
     dismissRolloverNotice,
     getLogForDate,
     updateEntry,
+    bulkUpdateEntries,
     updateRetrospection,
     updateSettings,
     addCustomCategory,
@@ -234,6 +235,9 @@ export function App() {
             }
             onUpdateEntry={(hourSlot, patch) =>
               updateEntry(activeDate, hourSlot, patch)
+            }
+            onBulkUpdateEntries={(hourSlots, patch) =>
+              bulkUpdateEntries(activeDate, hourSlots, patch)
             }
             onUpdateRetrospection={(patch) =>
               updateRetrospection(activeDate, patch)

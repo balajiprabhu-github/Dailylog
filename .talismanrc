@@ -16,7 +16,7 @@ fileignoreconfig:
 - filename: src/utils/metrics.ts
   checksum: b9faadc5fe277bcbb5b035d4370c00283eeb3b8f08b121cf73ea636bf1b98e78
 - filename: src/components/DailyGrid.tsx
-  checksum: 7f5852565c1ace4ede15a32109304fe3c1bc3462b94f1ddab445296c060d7abb
+  checksum: 3bc706089dc4b0eb1fd0aa46c194908d58b4214858a86c37a29f480e715315c8
 - filename: src/components/MonthlyView.tsx
   checksum: 1a88fffa8368739321b28215f932b09f0b98817c52cc9fa3151ffa6f8018d968
 - filename: src/utils/storage.ts

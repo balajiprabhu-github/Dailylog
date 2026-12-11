@@ -289,6 +289,34 @@ export function useRhythmLog() {
     []
   );
 
+  const bulkUpdateEntries = useCallback(
+    (date: string, hourSlots: string[], patch: Partial<HourlyEntry>) => {
+      if (hourSlots.length === 0) return;
+      const slotSet = new Set(hourSlots);
+      setData((prev) => {
+        const currentLog = syncLogSlots(
+          prev.dailyLogs[date],
+          prev.settings.activeStartHour,
+          prev.settings.activeEndHour
+        );
+        const nextEntries = currentLog.entries.map((entry) =>
+          slotSet.has(entry.hourSlot) ? { ...entry, ...patch } : entry
+        );
+        return {
+          ...prev,
+          dailyLogs: {
+            ...prev.dailyLogs,
+            [date]: {
+              ...currentLog,
+              entries: nextEntries,
+            },
+          },
+        };
+      });
+    },
+    []
+  );
+
   const updateRetrospection = useCallback(
     (date: string, patch: Partial<DailyRetrospection>) => {
       setData((prev) => {
@@ -423,6 +451,7 @@ export function useRhythmLog() {
     dismissRolloverNotice: () => setRolloverNotice(null),
     getLogForDate,
     updateEntry,
+    bulkUpdateEntries,
     updateRetrospection,
     updateSettings,
     addCustomCategory,
