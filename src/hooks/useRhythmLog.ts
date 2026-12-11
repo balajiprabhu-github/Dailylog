@@ -34,6 +34,24 @@ import {
 
 export type SyncStatus = 'local' | 'syncing' | 'synced' | 'error';
 
+function stableStringify(value: unknown): string {
+  if (value === null || typeof value !== 'object') {
+    return JSON.stringify(value);
+  }
+  if (Array.isArray(value)) {
+    return `[${value
+      .map((item) => (item === undefined ? 'null' : stableStringify(item)))
+      .join(',')}]`;
+  }
+  const record = value as Record<string, unknown>;
+  const keys = Object.keys(record)
+    .filter((k) => record[k] !== undefined)
+    .sort();
+  return `{${keys
+    .map((k) => `${JSON.stringify(k)}:${stableStringify(record[k])}`)
+    .join(',')}}`;
+}
+
 export function useRhythmLog() {
   const [user, setUser] = useState<User | null>(null);
   const [authLoading, setAuthLoading] = useState<boolean>(isFirebaseConfigured);
@@ -45,9 +63,17 @@ export function useRhythmLog() {
   const [activeDate, setActiveDate] = useState<string>(() => getLocalDateString());
   const [rolloverNotice, setRolloverNotice] = useState<string | null>(null);
 
-  const skipNextCloudWriteRef = useRef(false);
+  const hasLoadedRemoteRef = useRef(false);
   const lastSyncedJsonRef = useRef<string>('');
   const syncTimerRef = useRef<number | null>(null);
+  const inFlightWritesRef = useRef(0);
+  const hasPendingLocalChangeRef = useRef(false);
+  const lastLocalEditAtRef = useRef(0);
+
+  const markLocalEdit = useCallback(() => {
+    hasPendingLocalChangeRef.current = true;
+    lastLocalEditAtRef.current = Date.now();
+  }, []);
 
   // Listen to Firebase Auth state and sync with Firestore
   useEffect(() => {
@@ -62,12 +88,20 @@ export function useRhythmLog() {
         unsubscribeSnapshot();
         unsubscribeSnapshot = null;
       }
+      if (syncTimerRef.current !== null) {
+        window.clearTimeout(syncTimerRef.current);
+        syncTimerRef.current = null;
+      }
+      inFlightWritesRef.current = 0;
+      hasLoadedRemoteRef.current = false;
+      hasPendingLocalChangeRef.current = false;
+      lastLocalEditAtRef.current = 0;
+      lastSyncedJsonRef.current = '';
 
       setUser(nextUser);
       setAuthError(null);
 
       if (!nextUser || !db) {
-        skipNextCloudWriteRef.current = true;
         setData(loadData(STORAGE_KEY));
         setSyncStatus('local');
         setAuthLoading(false);
@@ -77,7 +111,6 @@ export function useRhythmLog() {
       // Immediately hydrate from user's local cache while Firestore connects
       const userCacheKey = `${STORAGE_KEY}_${nextUser.uid}`;
       const cached = loadData(userCacheKey);
-      skipNextCloudWriteRef.current = true;
       setData(cached);
       setSyncStatus('syncing');
 
@@ -87,33 +120,87 @@ export function useRhythmLog() {
         (snapshot) => {
           setAuthLoading(false);
 
+          if (!hasLoadedRemoteRef.current) {
+            hasLoadedRemoteRef.current = true;
+            if (snapshot.exists()) {
+              const remote = normalizeData(
+                snapshot.data() as Partial<RhythmLogData>
+              );
+              const remoteJson = stableStringify(remote);
+              lastSyncedJsonRef.current = remoteJson;
+              setData(remote);
+              saveData(remote, userCacheKey);
+              setSyncStatus('synced');
+            } else {
+              // First sign-in: migrate local guest logs if present
+              const guestData = loadData(STORAGE_KEY);
+              const hasGuestLogs = Object.keys(guestData.dailyLogs).length > 0;
+              const initialData = hasGuestLogs ? guestData : cached;
+              const initialJson = stableStringify(initialData);
+              lastSyncedJsonRef.current = initialJson;
+              setData(initialData);
+              saveData(initialData, userCacheKey);
+
+              inFlightWritesRef.current += 1;
+              setDoc(userDocRef, {
+                ...initialData,
+                email: nextUser.email ?? null,
+                updatedAt: serverTimestamp(),
+              })
+                .then(() => {
+                  inFlightWritesRef.current = Math.max(
+                    0,
+                    inFlightWritesRef.current - 1
+                  );
+                  if (
+                    inFlightWritesRef.current === 0 &&
+                    syncTimerRef.current === null
+                  ) {
+                    setSyncStatus('synced');
+                  }
+                })
+                .catch(() => {
+                  inFlightWritesRef.current = Math.max(
+                    0,
+                    inFlightWritesRef.current - 1
+                  );
+                  if (lastSyncedJsonRef.current === initialJson) {
+                    lastSyncedJsonRef.current = '';
+                  }
+                  if (
+                    inFlightWritesRef.current === 0 &&
+                    syncTimerRef.current === null
+                  ) {
+                    setSyncStatus('error');
+                  }
+                });
+            }
+            return;
+          }
+
+          // Ignore local latency-compensated snapshots or any snapshot arriving
+          // while local edits are queued, in flight, or recently typed so typing is never clobbered.
+          if (
+            snapshot.metadata.hasPendingWrites ||
+            hasPendingLocalChangeRef.current ||
+            syncTimerRef.current !== null ||
+            inFlightWritesRef.current > 0 ||
+            Date.now() - lastLocalEditAtRef.current < 3000
+          ) {
+            return;
+          }
+
           if (snapshot.exists()) {
-            const remote = normalizeData(snapshot.data() as Partial<RhythmLogData>);
-            const remoteJson = JSON.stringify(remote);
+            const remote = normalizeData(
+              snapshot.data() as Partial<RhythmLogData>
+            );
+            const remoteJson = stableStringify(remote);
             if (remoteJson !== lastSyncedJsonRef.current) {
               lastSyncedJsonRef.current = remoteJson;
-              skipNextCloudWriteRef.current = true;
               setData(remote);
               saveData(remote, userCacheKey);
             }
             setSyncStatus('synced');
-          } else {
-            // First sign-in: migrate local guest logs if present
-            const guestData = loadData(STORAGE_KEY);
-            const hasGuestLogs = Object.keys(guestData.dailyLogs).length > 0;
-            const initialData = hasGuestLogs ? guestData : cached;
-            lastSyncedJsonRef.current = JSON.stringify(initialData);
-            skipNextCloudWriteRef.current = true;
-            setData(initialData);
-            saveData(initialData, userCacheKey);
-
-            setDoc(userDocRef, {
-              ...initialData,
-              email: nextUser.email ?? null,
-              updatedAt: serverTimestamp(),
-            })
-              .then(() => setSyncStatus('synced'))
-              .catch(() => setSyncStatus('error'));
           }
         },
         () => {
@@ -134,23 +221,23 @@ export function useRhythmLog() {
     const storageKey = user ? `${STORAGE_KEY}_${user.uid}` : STORAGE_KEY;
     saveData(data, storageKey);
 
-    if (!user || !db) {
+    if (!user || !db || !hasLoadedRemoteRef.current) {
       return;
     }
 
-    if (skipNextCloudWriteRef.current) {
-      skipNextCloudWriteRef.current = false;
-      return;
-    }
-
-    const serialized = JSON.stringify(data);
+    const serialized = stableStringify(data);
     if (serialized === lastSyncedJsonRef.current) {
+      if (inFlightWritesRef.current === 0 && syncTimerRef.current === null) {
+        hasPendingLocalChangeRef.current = false;
+      }
       return;
     }
 
+    hasPendingLocalChangeRef.current = true;
     setSyncStatus('syncing');
-    if (syncTimerRef.current) {
+    if (syncTimerRef.current !== null) {
       window.clearTimeout(syncTimerRef.current);
+      syncTimerRef.current = null;
     }
 
     const activeDb = db;
@@ -158,20 +245,40 @@ export function useRhythmLog() {
     const email = user.email ?? null;
 
     syncTimerRef.current = window.setTimeout(() => {
+      syncTimerRef.current = null;
       const userDocRef = doc(activeDb, 'users', uid);
+      const prevSyncedJson = lastSyncedJsonRef.current;
       lastSyncedJsonRef.current = serialized;
+      inFlightWritesRef.current += 1;
+
       setDoc(userDocRef, {
         ...data,
         email,
         updatedAt: serverTimestamp(),
       })
-        .then(() => setSyncStatus('synced'))
-        .catch(() => setSyncStatus('error'));
+        .then(() => {
+          inFlightWritesRef.current = Math.max(0, inFlightWritesRef.current - 1);
+          if (inFlightWritesRef.current === 0 && syncTimerRef.current === null) {
+            hasPendingLocalChangeRef.current = false;
+            setSyncStatus('synced');
+          }
+        })
+        .catch(() => {
+          inFlightWritesRef.current = Math.max(0, inFlightWritesRef.current - 1);
+          if (lastSyncedJsonRef.current === serialized) {
+            lastSyncedJsonRef.current = prevSyncedJson;
+          }
+          if (inFlightWritesRef.current === 0 && syncTimerRef.current === null) {
+            hasPendingLocalChangeRef.current = false;
+            setSyncStatus('error');
+          }
+        });
     }, 600);
 
     return () => {
-      if (syncTimerRef.current) {
+      if (syncTimerRef.current !== null) {
         window.clearTimeout(syncTimerRef.current);
+        syncTimerRef.current = null;
       }
     };
   }, [data, user]);
@@ -265,6 +372,7 @@ export function useRhythmLog() {
 
   const updateEntry = useCallback(
     (date: string, hourSlot: string, patch: Partial<HourlyEntry>) => {
+      markLocalEdit();
       setData((prev) => {
         const currentLog = syncLogSlots(
           prev.dailyLogs[date],
@@ -286,12 +394,13 @@ export function useRhythmLog() {
         };
       });
     },
-    []
+    [markLocalEdit]
   );
 
   const bulkUpdateEntries = useCallback(
     (date: string, hourSlots: string[], patch: Partial<HourlyEntry>) => {
       if (hourSlots.length === 0) return;
+      markLocalEdit();
       const slotSet = new Set(hourSlots);
       setData((prev) => {
         const currentLog = syncLogSlots(
@@ -314,11 +423,12 @@ export function useRhythmLog() {
         };
       });
     },
-    []
+    [markLocalEdit]
   );
 
   const updateRetrospection = useCallback(
     (date: string, patch: Partial<DailyRetrospection>) => {
+      markLocalEdit();
       setData((prev) => {
         const currentLog = syncLogSlots(
           prev.dailyLogs[date],
@@ -340,91 +450,117 @@ export function useRhythmLog() {
         };
       });
     },
-    []
+    [markLocalEdit]
   );
 
-  const updateSettings = useCallback((patch: Partial<AppSettings>) => {
-    setData((prev) => ({
-      ...prev,
-      settings: {
-        ...prev.settings,
-        ...patch,
-      },
-    }));
-  }, []);
-
-  const addCustomCategory = useCallback((rawName: string, colorKey?: string) => {
-    const trimmed = rawName.trim();
-    if (!trimmed) return;
-    setData((prev) => {
-      if (
-        prev.settings.categories.some(
-          (c) => c.toLowerCase() === trimmed.toLowerCase()
-        )
-      ) {
-        return prev;
-      }
-      const nextColors =
-        colorKey && colorKey.trim()
-          ? { ...(prev.settings.categoryColors ?? {}), [trimmed]: colorKey }
-          : prev.settings.categoryColors;
-      return {
+  const updateSettings = useCallback(
+    (patch: Partial<AppSettings>) => {
+      markLocalEdit();
+      setData((prev) => ({
         ...prev,
         settings: {
           ...prev.settings,
-          categories: [...prev.settings.categories, trimmed],
-          ...(nextColors ? { categoryColors: nextColors } : {}),
+          ...patch,
         },
-      };
-    });
-  }, []);
+      }));
+    },
+    [markLocalEdit]
+  );
 
-  const renameCategory = useCallback((oldName: string, newName: string) => {
-    setData((prev) => renameCategoryInData(prev, oldName, newName));
-  }, []);
+  const addCustomCategory = useCallback(
+    (rawName: string, colorKey?: string) => {
+      const trimmed = rawName.trim();
+      if (!trimmed) return;
+      markLocalEdit();
+      setData((prev) => {
+        if (
+          prev.settings.categories.some(
+            (c) => c.toLowerCase() === trimmed.toLowerCase()
+          )
+        ) {
+          return prev;
+        }
+        const nextColors =
+          colorKey && colorKey.trim()
+            ? { ...(prev.settings.categoryColors ?? {}), [trimmed]: colorKey }
+            : prev.settings.categoryColors;
+        return {
+          ...prev,
+          settings: {
+            ...prev.settings,
+            categories: [...prev.settings.categories, trimmed],
+            ...(nextColors ? { categoryColors: nextColors } : {}),
+          },
+        };
+      });
+    },
+    [markLocalEdit]
+  );
 
-  const updateCategoryColor = useCallback((name: string, colorKey: string) => {
-    setData((prev) => ({
-      ...prev,
-      settings: {
-        ...prev.settings,
-        categoryColors: {
-          ...(prev.settings.categoryColors ?? {}),
-          [name]: colorKey,
-        },
-      },
-    }));
-  }, []);
+  const renameCategory = useCallback(
+    (oldName: string, newName: string) => {
+      markLocalEdit();
+      setData((prev) => renameCategoryInData(prev, oldName, newName));
+    },
+    [markLocalEdit]
+  );
 
-  const removeCustomCategory = useCallback((name: string) => {
-    setData((prev) => {
-      if (prev.settings.categories.length <= 1) return prev;
-      const nextColors = prev.settings.categoryColors
-        ? { ...prev.settings.categoryColors }
-        : undefined;
-      if (nextColors) {
-        delete nextColors[name];
-      }
-      return {
+  const updateCategoryColor = useCallback(
+    (name: string, colorKey: string) => {
+      markLocalEdit();
+      setData((prev) => ({
         ...prev,
         settings: {
           ...prev.settings,
-          categories: prev.settings.categories.filter((c) => c !== name),
-          ...(nextColors ? { categoryColors: nextColors } : {}),
+          categoryColors: {
+            ...(prev.settings.categoryColors ?? {}),
+            [name]: colorKey,
+          },
         },
-      };
-    });
-  }, []);
+      }));
+    },
+    [markLocalEdit]
+  );
 
-  const importData = useCallback((nextData: RhythmLogData) => {
-    setData(nextData);
-  }, []);
+  const removeCustomCategory = useCallback(
+    (name: string) => {
+      markLocalEdit();
+      setData((prev) => {
+        if (prev.settings.categories.length <= 1) return prev;
+        const nextColors = prev.settings.categoryColors
+          ? { ...prev.settings.categoryColors }
+          : undefined;
+        if (nextColors) {
+          delete nextColors[name];
+        }
+        return {
+          ...prev,
+          settings: {
+            ...prev.settings,
+            categories: prev.settings.categories.filter((c) => c !== name),
+            ...(nextColors ? { categoryColors: nextColors } : {}),
+          },
+        };
+      });
+    },
+    [markLocalEdit]
+  );
+
+  const importData = useCallback(
+    (nextData: RhythmLogData) => {
+      markLocalEdit();
+      setData(nextData);
+    },
+    [markLocalEdit]
+  );
 
   const loadSample = useCallback(() => {
+    markLocalEdit();
     setData(generateSampleData(getLocalDateString()));
-  }, []);
+  }, [markLocalEdit]);
 
   const clearAllData = useCallback(() => {
+    markLocalEdit();
     setData({
       settings: {
         ...DEFAULT_SETTINGS,
@@ -432,7 +568,7 @@ export function useRhythmLog() {
       },
       dailyLogs: {},
     });
-  }, []);
+  }, [markLocalEdit]);
 
   return {
     data,

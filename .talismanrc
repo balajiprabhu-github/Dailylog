@@ -16,7 +16,7 @@ fileignoreconfig:
 - filename: src/utils/metrics.ts
   checksum: b9faadc5fe277bcbb5b035d4370c00283eeb3b8f08b121cf73ea636bf1b98e78
 - filename: src/components/DailyGrid.tsx
-  checksum: 3bc706089dc4b0eb1fd0aa46c194908d58b4214858a86c37a29f480e715315c8
+  checksum: 2038013ba4fa0825a10ff47b961c86156bace46089f5619803c37ffdd7b62617
 - filename: src/components/MonthlyView.tsx
   checksum: 1a88fffa8368739321b28215f932b09f0b98817c52cc9fa3151ffa6f8018d968
 - filename: src/utils/storage.ts
@@ -26,7 +26,7 @@ fileignoreconfig:
 - filename: src/components/HistoryView.tsx
   checksum: c51fbdcb8d31a29f42e62936dfa9d2151eda2f30df34a2fead77a3a17fbab769
 - filename: src/hooks/useRhythmLog.ts
-  checksum: 63ef7d4c18f330ca3dd3613157b91d5dc863b6f80daf2bf7b833e75c4114962b
+  checksum: 1d236a98a055953d0b4604ba33f47e7fcd678f9ef8aa3cd677896489ffd88b4c
 - filename: src/utils/colors.ts
   checksum: 8c2fdea6233ca2b8c303f7ebaeb8e9ea335ea24ee9981943c6580afb39f79deb
 - filename: src/components/AccountMenu.tsx

@@ -91,20 +91,27 @@ export const DailyGrid: React.FC<DailyGridProps> = ({
   const currentHourSlot = isToday ? nowHourSlot : null;
 
   const handleRowKeyDown = (
-    e: React.KeyboardEvent<HTMLInputElement>,
+    e: React.KeyboardEvent<HTMLInputElement | HTMLTextAreaElement>,
     rowIndex: number,
     col: 'task' | 'notes'
   ) => {
-    if (e.key === 'Enter' || e.key === 'ArrowDown') {
+    const isTextarea = e.currentTarget.tagName === 'TEXTAREA';
+    if (e.key === 'Enter' && (!isTextarea || !e.shiftKey)) {
       e.preventDefault();
-      const next = document.querySelector<HTMLInputElement>(
-        `input[data-row="${rowIndex + 1}"][data-col="${col}"]`
+      const next = document.querySelector<HTMLInputElement | HTMLTextAreaElement>(
+        `[data-row="${rowIndex + 1}"][data-col="${col}"]`
       );
       next?.focus();
-    } else if (e.key === 'ArrowUp') {
+    } else if (!isTextarea && e.key === 'ArrowDown') {
       e.preventDefault();
-      const prev = document.querySelector<HTMLInputElement>(
-        `input[data-row="${rowIndex - 1}"][data-col="${col}"]`
+      const next = document.querySelector<HTMLInputElement | HTMLTextAreaElement>(
+        `[data-row="${rowIndex + 1}"][data-col="${col}"]`
+      );
+      next?.focus();
+    } else if (!isTextarea && e.key === 'ArrowUp') {
+      e.preventDefault();
+      const prev = document.querySelector<HTMLInputElement | HTMLTextAreaElement>(
+        `[data-row="${rowIndex - 1}"][data-col="${col}"]`
       );
       prev?.focus();
     }
@@ -251,7 +258,7 @@ export const DailyGrid: React.FC<DailyGridProps> = ({
               <th className="w-52 px-3 py-2.5">Category</th>
               <th className="w-48 px-3 py-2.5">Focus / Energy</th>
               <th className="w-44 px-3 py-2.5">Habit Alignment</th>
-              <th className="min-w-[160px] px-3 py-2.5">
+              <th className="min-w-[260px] px-3 py-2.5">
                 Retrospection / Flaw Notes
               </th>
               <th className="w-16 px-2 py-2.5 text-right">Actions</th>
@@ -397,8 +404,8 @@ export const DailyGrid: React.FC<DailyGridProps> = ({
 
                   {/* Retrospection / Flaw Notes */}
                   <td className="px-2 py-1.5">
-                    <input
-                      type="text"
+                    <textarea
+                      rows={2}
                       data-row={idx}
                       data-col="notes"
                       value={entry.notes}
@@ -407,7 +414,7 @@ export const DailyGrid: React.FC<DailyGridProps> = ({
                       }
                       onKeyDown={(e) => handleRowKeyDown(e, idx, 'notes')}
                       placeholder="Root cause / leak note…"
-                      className="w-full rounded-lg border border-transparent bg-transparent px-2 py-1 text-xs text-slate-700 placeholder:text-slate-300 hover:border-slate-200 focus:border-blue-400 focus:bg-white focus:outline-none focus:ring-2 focus:ring-blue-100 dark:text-slate-200 dark:placeholder:text-slate-600 dark:hover:border-slate-700 dark:focus:bg-slate-800 dark:focus:ring-blue-900"
+                      className="min-h-[52px] w-full resize-y rounded-lg border border-transparent bg-transparent px-2.5 py-1.5 text-xs leading-relaxed text-slate-700 placeholder:text-slate-300 hover:border-slate-200 focus:border-blue-400 focus:bg-white focus:outline-none focus:ring-2 focus:ring-blue-100 dark:text-slate-200 dark:placeholder:text-slate-600 dark:hover:border-slate-700 dark:focus:bg-slate-800 dark:focus:ring-blue-900"
                     />
                   </td>
 
@@ -558,14 +565,14 @@ export const DailyGrid: React.FC<DailyGridProps> = ({
                 </div>
               </div>
 
-              <input
-                type="text"
+              <textarea
+                rows={2}
                 value={entry.notes}
                 onChange={(e) =>
                   onUpdateEntry(entry.hourSlot, { notes: e.target.value })
                 }
                 placeholder="Retrospection / Flaw notes…"
-                className="w-full rounded-lg border border-slate-200 bg-slate-50/70 px-2.5 py-1.5 text-xs text-slate-700 placeholder:text-slate-400 focus:border-blue-400 focus:bg-white focus:outline-none dark:border-slate-700 dark:bg-slate-800/70 dark:text-slate-200 dark:placeholder:text-slate-500 dark:focus:bg-slate-800"
+                className="min-h-[52px] w-full resize-y rounded-lg border border-slate-200 bg-slate-50/70 px-2.5 py-1.5 text-xs leading-relaxed text-slate-700 placeholder:text-slate-400 focus:border-blue-400 focus:bg-white focus:outline-none dark:border-slate-700 dark:bg-slate-800/70 dark:text-slate-200 dark:placeholder:text-slate-500 dark:focus:bg-slate-800"
               />
             </div>
           );
