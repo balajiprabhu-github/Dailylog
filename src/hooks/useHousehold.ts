@@ -16,12 +16,40 @@ import {
 import { db, isFirebaseConfigured } from '../lib/firebase';
 import {
   createStarterRoutines,
+  normalizeCheckStatus,
   type HouseholdData,
   type HouseholdMember,
   type RoutineCategory,
+  type RoutineCheckStatus,
   type RoutineItem,
   type RoutineTimeOfDay,
 } from '../types/routines';
+
+const HOUSEHOLD_CACHE_PREFIX = 'dailypal_household_v1_';
+
+function loadCachedHousehold(uid: string | undefined): HouseholdData | null {
+  if (!uid) return null;
+  try {
+    const raw = localStorage.getItem(`${HOUSEHOLD_CACHE_PREFIX}${uid}`);
+    if (!raw) return null;
+    return JSON.parse(raw) as HouseholdData;
+  } catch {
+    return null;
+  }
+}
+
+function saveCachedHousehold(uid: string | undefined, data: HouseholdData | null): void {
+  if (!uid) return;
+  try {
+    if (data) {
+      localStorage.setItem(`${HOUSEHOLD_CACHE_PREFIX}${uid}`, JSON.stringify(data));
+    } else {
+      localStorage.removeItem(`${HOUSEHOLD_CACHE_PREFIX}${uid}`);
+    }
+  } catch {
+    // Ignore storage quota errors
+  }
+}
 
 const MEMBER_COLORS = ['#2563EB', '#10B981', '#8B5CF6', '#F59E0B'];
 
@@ -48,8 +76,12 @@ function buildMemberFromUser(user: User, index: number): HouseholdMember {
 }
 
 export function useHousehold(user: User | null) {
-  const [household, setHousehold] = useState<HouseholdData | null>(null);
-  const [loading, setLoading] = useState<boolean>(false);
+  const [household, setHousehold] = useState<HouseholdData | null>(() =>
+    loadCachedHousehold(user?.uid)
+  );
+  const [loading, setLoading] = useState<boolean>(() =>
+    Boolean(isFirebaseConfigured && db && user && !loadCachedHousehold(user.uid))
+  );
   const [error, setError] = useState<string | null>(null);
 
   useEffect(() => {
@@ -68,11 +100,12 @@ export function useHousehold(user: User | null) {
         setLoading(false);
         if (snapshot.empty) {
           setHousehold(null);
+          saveCachedHousehold(user.uid, null);
           return;
         }
         const docSnap = snapshot.docs[0];
         const raw = docSnap.data() as Omit<HouseholdData, 'id'>;
-        setHousehold({
+        const nextHousehold: HouseholdData = {
           id: docSnap.id,
           name: raw.name ?? 'Our Household',
           inviteCode: raw.inviteCode ?? '',
@@ -80,7 +113,9 @@ export function useHousehold(user: User | null) {
           members: raw.members ?? {},
           routines: Array.isArray(raw.routines) ? raw.routines : [],
           logs: raw.logs ?? {},
-        });
+        };
+        setHousehold(nextHousehold);
+        saveCachedHousehold(user.uid, nextHousehold);
       },
       (err) => {
         setLoading(false);
@@ -180,17 +215,25 @@ export function useHousehold(user: User | null) {
     }
   }, [user, household]);
 
-  const toggleCheckIn = useCallback(
-    async (date: string, routineId: string, targetUid?: string) => {
+  const setCheckInStatus = useCallback(
+    async (
+      date: string,
+      routineId: string,
+      desiredStatus: RoutineCheckStatus | null,
+      targetUid?: string
+    ) => {
       if (!db || !user || !household) return;
       const uid = targetUid ?? user.uid;
-      const currentVal = Boolean(household.logs[date]?.[uid]?.[routineId]);
-      const nextVal = !currentVal;
+      const currentStatus = normalizeCheckStatus(
+        household.logs[date]?.[uid]?.[routineId]
+      );
+      const nextVal: RoutineCheckStatus | null =
+        currentStatus === desiredStatus ? null : desiredStatus;
 
       // Optimistic UI update (<10ms)
       setHousehold((prev) => {
         if (!prev) return prev;
-        return {
+        const next: HouseholdData = {
           ...prev,
           logs: {
             ...prev.logs,
@@ -203,6 +246,8 @@ export function useHousehold(user: User | null) {
             },
           },
         };
+        saveCachedHousehold(user.uid, next);
+        return next;
       });
 
       try {
@@ -344,7 +389,7 @@ export function useHousehold(user: User | null) {
     createHousehold,
     joinHousehold,
     leaveHousehold,
-    toggleCheckIn,
+    setCheckInStatus,
     addRoutine,
     updateRoutine,
     reorderRoutine,

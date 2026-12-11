@@ -9,6 +9,7 @@ import {
   Check,
   Users,
   LogOut,
+  Loader2,
 } from 'lucide-react';
 import { useHousehold } from '../../hooks/useHousehold';
 import { getOrderedMembers } from '../../utils/routinesMetrics';
@@ -32,7 +33,7 @@ export const RoutinesHubView: React.FC<RoutinesHubViewProps> = ({ user }) => {
     createHousehold,
     joinHousehold,
     leaveHousehold,
-    toggleCheckIn,
+    setCheckInStatus,
     addRoutine,
     updateRoutine,
     reorderRoutine,
@@ -48,6 +49,15 @@ export const RoutinesHubView: React.FC<RoutinesHubViewProps> = ({ user }) => {
       <div className="rounded-xl border border-slate-200 bg-white p-8 text-center text-xs text-slate-500 dark:border-slate-800 dark:bg-slate-900 dark:text-slate-400">
         Sign in with Google to use Partner Routines &amp; real-time household
         sync.
+      </div>
+    );
+  }
+
+  if (loading && !household) {
+    return (
+      <div className="flex flex-col items-center justify-center gap-2 rounded-xl border border-slate-200 bg-white py-14 text-xs text-slate-500 dark:border-slate-800 dark:bg-slate-900 dark:text-slate-400">
+        <Loader2 className="h-5 w-5 animate-spin text-blue-600 dark:text-blue-400" />
+        <span>Loading household…</span>
       </div>
     );
   }
@@ -170,8 +180,8 @@ export const RoutinesHubView: React.FC<RoutinesHubViewProps> = ({ user }) => {
           household={household}
           members={members}
           currentUid={user.uid}
-          onToggleCheckIn={(date, routineId, uid) =>
-            void toggleCheckIn(date, routineId, uid)
+          onSetStatus={(date, routineId, status, uid) =>
+            void setCheckInStatus(date, routineId, status, uid)
           }
         />
       )}
@@ -180,8 +190,8 @@ export const RoutinesHubView: React.FC<RoutinesHubViewProps> = ({ user }) => {
         <WeeklyGridView
           household={household}
           members={members}
-          onToggleCheckIn={(date, routineId, uid) =>
-            void toggleCheckIn(date, routineId, uid)
+          onSetStatus={(date, routineId, status, uid) =>
+            void setCheckInStatus(date, routineId, status, uid)
           }
         />
       )}

@@ -85,4 +85,19 @@ describe('routines metrics', () => {
     expect(csv).toContain('Balaji');
     expect(csv).toContain('Keerthi');
   });
+
+  it('excludes N/A entries from possiblePoints and awards 0 pts for missed', () => {
+    const hh = makeHousehold();
+    const r0 = hh.routines[0].id;
+    const r1 = hh.routines[1].id;
+    hh.logs['2026-12-08'] = {
+      u1: { [r0]: 'missed', [r1]: 'na' },
+      u2: { [r0]: 'na', [r1]: 'na' },
+    };
+    const summary = computeWeeklySummary(hh, '2026-12-07');
+    expect(summary.totalPoints).toBe(5);
+    // 28 raw possible - 3 N/A = 25 possible -> 5/25 = 20%
+    expect(summary.possiblePoints).toBe(25);
+    expect(summary.completionPct).toBe(20);
+  });
 });

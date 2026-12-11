@@ -26,12 +26,25 @@ export interface HouseholdMember {
   color: string;
 }
 
+export type RoutineCheckStatus = 'done' | 'missed' | 'na';
+
+export type HouseholdLogValue = boolean | RoutineCheckStatus | null;
+
+export function normalizeCheckStatus(
+  val: HouseholdLogValue | undefined
+): RoutineCheckStatus | null {
+  if (val === true || val === 'done') return 'done';
+  if (val === 'missed') return 'missed';
+  if (val === 'na') return 'na';
+  return null;
+}
+
 /**
- * Check-in map: logs[YYYY-MM-DD][uid][routineId] = boolean
+ * Check-in map: logs[YYYY-MM-DD][uid][routineId] = boolean | 'done' | 'missed' | 'na' | null
  */
 export type HouseholdLogs = Record<
   string,
-  Record<string, Record<string, boolean>>
+  Record<string, Record<string, HouseholdLogValue>>
 >;
 
 export interface HouseholdData {

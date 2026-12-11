@@ -1,19 +1,39 @@
 import React, { useState } from 'react';
-import { Check, ChevronLeft, ChevronRight, Sun, Sunset, Moon } from 'lucide-react';
 import {
+  Check,
+  X,
+  Minus,
+  ChevronLeft,
+  ChevronRight,
+  Sun,
+  Sunset,
+  Moon,
+} from 'lucide-react';
+import {
+  normalizeCheckStatus,
   ROUTINE_TIME_OF_DAY,
   type HouseholdData,
   type HouseholdMember,
+  type RoutineCheckStatus,
   type RoutineTimeOfDay,
 } from '../../types/routines';
 import { formatDisplayDate, getLocalDateString, shiftDate } from '../../utils/date';
-import { computeDayPoints, getActiveRoutines } from '../../utils/routinesMetrics';
+import {
+  computeDayNaCount,
+  computeDayPoints,
+  getActiveRoutines,
+} from '../../utils/routinesMetrics';
 
 interface TodayCheckInViewProps {
   household: HouseholdData;
   members: HouseholdMember[];
   currentUid: string;
-  onToggleCheckIn: (date: string, routineId: string, targetUid?: string) => void;
+  onSetStatus: (
+    date: string,
+    routineId: string,
+    status: RoutineCheckStatus,
+    targetUid?: string
+  ) => void;
 }
 
 const TIME_ICONS: Record<RoutineTimeOfDay, typeof Sun> = {
@@ -26,11 +46,12 @@ export const TodayCheckInView: React.FC<TodayCheckInViewProps> = ({
   household,
   members,
   currentUid,
-  onToggleCheckIn,
+  onSetStatus,
 }) => {
   const today = getLocalDateString();
   const [selectedDate, setSelectedDate] = useState(today);
   const activeRoutines = getActiveRoutines(household.routines);
+  const activeIdSet = new Set(activeRoutines.map((r) => r.id));
   const isToday = selectedDate === today;
 
   return (
@@ -82,6 +103,13 @@ export const TodayCheckInView: React.FC<TodayCheckInViewProps> = ({
         <div className="flex flex-wrap items-center gap-2">
           {members.map((m) => {
             const pts = computeDayPoints(household, selectedDate, m.uid);
+            const naCount = computeDayNaCount(
+              household,
+              selectedDate,
+              m.uid,
+              activeIdSet
+            );
+            const applicable = Math.max(0, activeRoutines.length - naCount);
             return (
               <div
                 key={m.uid}
@@ -95,7 +123,7 @@ export const TodayCheckInView: React.FC<TodayCheckInViewProps> = ({
                   {m.name}:
                 </span>
                 <span className="font-bold tabular-nums text-slate-900 dark:text-slate-100">
-                  {pts}/{activeRoutines.length}
+                  {pts}/{applicable}
                 </span>
               </div>
             );
@@ -125,11 +153,11 @@ export const TodayCheckInView: React.FC<TodayCheckInViewProps> = ({
                     <GroupIcon className="h-3.5 w-3.5 text-blue-500" />
                     {group}
                   </div>
-                  <div className="flex items-center gap-2">
+                  <div className="flex items-center gap-3">
                     {members.map((m) => (
                       <span
                         key={m.uid}
-                        className="w-16 text-center text-[11px] font-semibold text-slate-500 dark:text-slate-400"
+                        className="w-24 text-center text-[11px] font-semibold text-slate-500 dark:text-slate-400"
                       >
                         {m.uid === currentUid ? `${m.name} (You)` : m.name}
                       </span>
@@ -157,30 +185,75 @@ export const TodayCheckInView: React.FC<TodayCheckInViewProps> = ({
                         </div>
                       </div>
 
-                      <div className="flex shrink-0 items-center gap-2">
+                      <div className="flex shrink-0 items-center gap-3">
                         {members.map((m) => {
-                          const checked = Boolean(
+                          const status = normalizeCheckStatus(
                             household.logs[selectedDate]?.[m.uid]?.[routine.id]
                           );
                           return (
-                            <div key={m.uid} className="flex w-16 justify-center">
+                            <div
+                              key={m.uid}
+                              className="inline-flex w-24 items-center justify-center gap-1 rounded-xl border border-slate-200 bg-slate-50 p-0.5 dark:border-slate-700 dark:bg-slate-800/80"
+                            >
                               <button
                                 type="button"
                                 onClick={() =>
-                                  onToggleCheckIn(
+                                  onSetStatus(
                                     selectedDate,
                                     routine.id,
+                                    'done',
                                     m.uid
                                   )
                                 }
-                                aria-label={`Toggle ${routine.title} for ${m.name}`}
-                                className={`flex h-9 w-11 items-center justify-center rounded-xl border transition active:scale-95 ${
-                                  checked
-                                    ? 'border-emerald-500 bg-emerald-500 text-white shadow-xs dark:border-emerald-500 dark:bg-emerald-600'
-                                    : 'border-slate-200 bg-slate-50 text-slate-300 hover:border-slate-300 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-600 dark:hover:border-slate-600'
+                                title="Yes (1 pt)"
+                                aria-label={`Mark ${routine.title} done for ${m.name}`}
+                                className={`flex h-7 w-7 items-center justify-center rounded-lg transition active:scale-95 ${
+                                  status === 'done'
+                                    ? 'bg-emerald-500 text-white shadow-xs'
+                                    : 'text-slate-400 hover:bg-white hover:text-emerald-600 dark:text-slate-500 dark:hover:bg-slate-700 dark:hover:text-emerald-400'
                                 }`}
                               >
-                                <Check className="h-4 w-4 stroke-[2.5]" />
+                                <Check className="h-3.5 w-3.5 stroke-[2.5]" />
+                              </button>
+                              <button
+                                type="button"
+                                onClick={() =>
+                                  onSetStatus(
+                                    selectedDate,
+                                    routine.id,
+                                    'missed',
+                                    m.uid
+                                  )
+                                }
+                                title="No (0 pts)"
+                                aria-label={`Mark ${routine.title} missed for ${m.name}`}
+                                className={`flex h-7 w-7 items-center justify-center rounded-lg transition active:scale-95 ${
+                                  status === 'missed'
+                                    ? 'bg-rose-500 text-white shadow-xs'
+                                    : 'text-slate-400 hover:bg-white hover:text-rose-600 dark:text-slate-500 dark:hover:bg-slate-700 dark:hover:text-rose-400'
+                                }`}
+                              >
+                                <X className="h-3.5 w-3.5 stroke-[2.5]" />
+                              </button>
+                              <button
+                                type="button"
+                                onClick={() =>
+                                  onSetStatus(
+                                    selectedDate,
+                                    routine.id,
+                                    'na',
+                                    m.uid
+                                  )
+                                }
+                                title="Not Applicable (excluded)"
+                                aria-label={`Mark ${routine.title} N/A for ${m.name}`}
+                                className={`flex h-7 w-7 items-center justify-center rounded-lg transition active:scale-95 ${
+                                  status === 'na'
+                                    ? 'bg-slate-600 text-white shadow-xs dark:bg-slate-500'
+                                    : 'text-slate-400 hover:bg-white hover:text-slate-700 dark:text-slate-500 dark:hover:bg-slate-700 dark:hover:text-slate-200'
+                                }`}
+                              >
+                                <Minus className="h-3.5 w-3.5 stroke-[2.5]" />
                               </button>
                             </div>
                           );

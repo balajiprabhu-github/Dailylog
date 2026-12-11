@@ -1,7 +1,8 @@
-import type {
-  HouseholdData,
-  HouseholdMember,
-  RoutineItem,
+import {
+  normalizeCheckStatus,
+  type HouseholdData,
+  type HouseholdMember,
+  type RoutineItem,
 } from '../types/routines';
 import { getLocalDateString, shiftDate } from './date';
 
@@ -69,7 +70,25 @@ export function computeDayPoints(
 ): number {
   const dayLog = household.logs[date]?.[uid];
   if (!dayLog) return 0;
-  return Object.values(dayLog).filter(Boolean).length;
+  return Object.values(dayLog).filter((v) => normalizeCheckStatus(v) === 'done')
+    .length;
+}
+
+export function computeDayNaCount(
+  household: HouseholdData,
+  date: string,
+  uid: string,
+  activeRoutineIds: Set<string>
+): number {
+  const dayLog = household.logs[date]?.[uid];
+  if (!dayLog) return 0;
+  let na = 0;
+  for (const [rid, val] of Object.entries(dayLog)) {
+    if (activeRoutineIds.has(rid) && normalizeCheckStatus(val) === 'na') {
+      na += 1;
+    }
+  }
+  return na;
 }
 
 export interface WeeklyRoutineRow {
@@ -101,6 +120,7 @@ export function computeWeeklySummary(
     pointsByMember[uid] = 0;
   }
 
+  let naCount = 0;
   const rows: WeeklyRoutineRow[] = activeRoutines.map((routine) => {
     const routineByMember: Record<string, number> = {};
     let combined = 0;
@@ -108,8 +128,13 @@ export function computeWeeklySummary(
     for (const uid of memberIds) {
       let pts = 0;
       for (const day of weekDays) {
-        if (household.logs[day.date]?.[uid]?.[routine.id]) {
+        const status = normalizeCheckStatus(
+          household.logs[day.date]?.[uid]?.[routine.id]
+        );
+        if (status === 'done') {
           pts += 1;
+        } else if (status === 'na') {
+          naCount += 1;
         }
       }
       routineByMember[uid] = pts;
@@ -125,7 +150,8 @@ export function computeWeeklySummary(
   });
 
   const totalPoints = Object.values(pointsByMember).reduce((a, b) => a + b, 0);
-  const possiblePoints = activeRoutines.length * 7 * Math.max(memberIds.length, 1);
+  const rawPossible = activeRoutines.length * 7 * Math.max(memberIds.length, 1);
+  const possiblePoints = Math.max(0, rawPossible - naCount);
   const completionPct =
     possiblePoints > 0 ? Math.round((totalPoints / possiblePoints) * 100) : 0;
 
@@ -185,6 +211,7 @@ export function computeHouseholdDashboard(
 
   const weekSet = new Set<string>([getMondayOfWeek(currentDate)]);
   const weekPointsMap = new Map<string, Record<string, number>>();
+  const weekNaMap = new Map<string, number>();
 
   for (const [date, byUser] of Object.entries(household.logs)) {
     const weekStart = getMondayOfWeek(date);
@@ -199,8 +226,13 @@ export function computeHouseholdDashboard(
 
     for (const [uid, byRoutine] of Object.entries(byUser)) {
       if (!memberIds.includes(uid)) continue;
-      for (const [routineId, done] of Object.entries(byRoutine)) {
-        if (!done) continue;
+      for (const [routineId, rawVal] of Object.entries(byRoutine)) {
+        const status = normalizeCheckStatus(rawVal);
+        if (status === 'na') {
+          weekNaMap.set(weekStart, (weekNaMap.get(weekStart) ?? 0) + 1);
+          continue;
+        }
+        if (status !== 'done') continue;
         totalPointsByMember[uid] = (totalPointsByMember[uid] ?? 0) + 1;
         weekRec[uid] = (weekRec[uid] ?? 0) + 1;
         const rRec = routineMap.get(routineId);
@@ -212,10 +244,16 @@ export function computeHouseholdDashboard(
   }
 
   const weeks = Array.from(weekSet).sort((a, b) => b.localeCompare(a));
+  let totalNa = 0;
   const weeklyTrends: WeeklyTrendRow[] = weeks.map((weekStart) => {
     const pts = weekPointsMap.get(weekStart) ?? {};
     const total = Object.values(pts).reduce((a, b) => a + b, 0);
-    const possible = activeCount * 7 * Math.max(memberIds.length, 1);
+    const naInWeek = weekNaMap.get(weekStart) ?? 0;
+    totalNa += naInWeek;
+    const possible = Math.max(
+      0,
+      activeCount * 7 * Math.max(memberIds.length, 1) - naInWeek
+    );
     return {
       weekStart,
       pointsByMember: pts,
@@ -240,8 +278,10 @@ export function computeHouseholdDashboard(
     (a, b) => a + b,
     0
   );
-  const totalPossible =
-    weeks.length * activeCount * 7 * Math.max(memberIds.length, 1);
+  const totalPossible = Math.max(
+    0,
+    weeks.length * activeCount * 7 * Math.max(memberIds.length, 1) - totalNa
+  );
   const overallCompletionPct =
     totalPossible > 0
       ? Math.round((totalCombinedPoints / totalPossible) * 100)
@@ -282,9 +322,12 @@ export function exportHouseholdCsv(household: HouseholdData): string {
     const byUser = household.logs[date];
     for (const [uid, byRoutine] of Object.entries(byUser)) {
       const memberName = household.members[uid]?.name ?? uid;
-      for (const [routineId, completed] of Object.entries(byRoutine)) {
+      for (const [routineId, rawVal] of Object.entries(byRoutine)) {
         const routine = routineById.get(routineId);
         if (!routine) continue;
+        const status = normalizeCheckStatus(rawVal);
+        const label =
+          status === 'done' ? 'Yes' : status === 'na' ? 'N/A' : 'No';
         lines.push(
           [
             weekStart,
@@ -292,8 +335,8 @@ export function exportHouseholdCsv(household: HouseholdData): string {
             memberName,
             routine.title,
             routine.category,
-            completed ? 'Yes' : 'No',
-            completed ? '1' : '0',
+            label,
+            status === 'done' ? '1' : '0',
           ]
             .map(escapeCsv)
             .join(',')

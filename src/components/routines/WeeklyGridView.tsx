@@ -1,6 +1,11 @@
 import React, { useState } from 'react';
-import { Check, ChevronLeft, ChevronRight } from 'lucide-react';
-import type { HouseholdData, HouseholdMember } from '../../types/routines';
+import { Check, X, Minus, ChevronLeft, ChevronRight } from 'lucide-react';
+import {
+  normalizeCheckStatus,
+  type HouseholdData,
+  type HouseholdMember,
+  type RoutineCheckStatus,
+} from '../../types/routines';
 import { getLocalDateString, shiftDate } from '../../utils/date';
 import {
   computeWeeklySummary,
@@ -10,13 +15,25 @@ import {
 interface WeeklyGridViewProps {
   household: HouseholdData;
   members: HouseholdMember[];
-  onToggleCheckIn: (date: string, routineId: string, targetUid?: string) => void;
+  onSetStatus: (
+    date: string,
+    routineId: string,
+    status: RoutineCheckStatus | null,
+    targetUid?: string
+  ) => void;
 }
+
+const NEXT_CYCLE: Record<string, RoutineCheckStatus | null> = {
+  unset: 'done',
+  done: 'missed',
+  missed: 'na',
+  na: null,
+};
 
 export const WeeklyGridView: React.FC<WeeklyGridViewProps> = ({
   household,
   members,
-  onToggleCheckIn,
+  onSetStatus,
 }) => {
   const currentMonday = getMondayOfWeek(getLocalDateString());
   const [selectedMonday, setSelectedMonday] = useState(currentMonday);
@@ -163,9 +180,10 @@ export const WeeklyGridView: React.FC<WeeklyGridViewProps> = ({
 
                     {summary.weekDays.map((day) =>
                       members.map((m, idx) => {
-                        const checked = Boolean(
+                        const status = normalizeCheckStatus(
                           household.logs[day.date]?.[m.uid]?.[row.routine.id]
                         );
+                        const nextStatus = NEXT_CYCLE[status ?? 'unset'];
                         return (
                           <td
                             key={`${day.date}-${m.uid}-${row.routine.id}`}
@@ -178,16 +196,39 @@ export const WeeklyGridView: React.FC<WeeklyGridViewProps> = ({
                             <button
                               type="button"
                               onClick={() =>
-                                onToggleCheckIn(day.date, row.routine.id, m.uid)
+                                onSetStatus(
+                                  day.date,
+                                  row.routine.id,
+                                  nextStatus,
+                                  m.uid
+                                )
                               }
                               className={`mx-auto flex h-6 w-6 items-center justify-center rounded-md border transition ${
-                                checked
+                                status === 'done'
                                   ? 'border-emerald-500 bg-emerald-500 text-white'
-                                  : 'border-slate-200 bg-slate-50 text-transparent hover:border-slate-300 dark:border-slate-700 dark:bg-slate-800 dark:hover:border-slate-600'
+                                  : status === 'missed'
+                                    ? 'border-rose-500 bg-rose-500 text-white'
+                                    : status === 'na'
+                                      ? 'border-slate-500 bg-slate-500 text-white dark:border-slate-600 dark:bg-slate-600'
+                                      : 'border-slate-200 bg-slate-50 text-transparent hover:border-slate-300 dark:border-slate-700 dark:bg-slate-800 dark:hover:border-slate-600'
                               }`}
-                              title={`${row.routine.title} — ${m.name} (${day.date})`}
+                              title={`${row.routine.title} — ${m.name} (${day.date}): ${
+                                status === 'done'
+                                  ? 'Yes (click for No)'
+                                  : status === 'missed'
+                                    ? 'No (click for N/A)'
+                                    : status === 'na'
+                                      ? 'N/A (click to clear)'
+                                      : 'Unset (click for Yes)'
+                              }`}
                             >
-                              <Check className="h-3.5 w-3.5 stroke-[2.5]" />
+                              {status === 'missed' ? (
+                                <X className="h-3.5 w-3.5 stroke-[2.5]" />
+                              ) : status === 'na' ? (
+                                <Minus className="h-3.5 w-3.5 stroke-[2.5]" />
+                              ) : (
+                                <Check className="h-3.5 w-3.5 stroke-[2.5]" />
+                              )}
                             </button>
                           </td>
                         );
