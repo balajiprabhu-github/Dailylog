@@ -84,7 +84,7 @@ export const RoutineManagerView: React.FC<RoutineManagerViewProps> = ({
           value={icon}
           onChange={(e) => setIcon(e.target.value)}
           maxLength={4}
-          className="rounded-lg border border-slate-200 bg-slate-50 px-2.5 py-2 text-center text-sm focus:border-blue-400 focus:bg-white focus:outline-none dark:border-slate-700 dark:bg-slate-800 sm:col-span-1"
+          className="rounded-lg border border-slate-200 bg-slate-50 px-2.5 py-2 text-center text-sm focus:border-blue-400 focus:bg-white focus:outline-none dark:border-slate-700 dark:bg-slate-800 dark:focus:bg-slate-800 sm:col-span-1"
           title="Emoji icon"
         />
         <input
@@ -92,7 +92,7 @@ export const RoutineManagerView: React.FC<RoutineManagerViewProps> = ({
           value={title}
           onChange={(e) => setTitle(e.target.value)}
           placeholder="New routine (e.g. Evening walk, Reading 20m)"
-          className="rounded-lg border border-slate-200 bg-slate-50 px-3 py-2 text-xs text-slate-800 placeholder:text-slate-400 focus:border-blue-400 focus:bg-white focus:outline-none dark:border-slate-700 dark:bg-slate-800 dark:text-slate-100 sm:col-span-5"
+          className="rounded-lg border border-slate-200 bg-slate-50 px-3 py-2 text-xs text-slate-800 placeholder:text-slate-400 focus:border-blue-400 focus:bg-white focus:outline-none dark:border-slate-700 dark:bg-slate-800 dark:text-slate-100 dark:focus:bg-slate-800 sm:col-span-5"
         />
         <select
           value={timeOfDay}
