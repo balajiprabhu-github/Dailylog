@@ -187,7 +187,7 @@ export function exportAsJson(data: RhythmLogData): string {
 export function parseImportedJson(raw: string): RhythmLogData {
   const parsed = JSON.parse(raw) as Partial<RhythmLogData>;
   if (!parsed || typeof parsed !== 'object' || !parsed.dailyLogs) {
-    throw new Error('Invalid DayAudit JSON format: missing "dailyLogs".');
+    throw new Error('Invalid Daily Pal JSON format: missing "dailyLogs".');
   }
   return normalizeData(parsed);
 }

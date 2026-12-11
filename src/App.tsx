@@ -86,7 +86,7 @@ export function App() {
     return (
       <div className="flex min-h-screen flex-col items-center justify-center gap-3 bg-slate-50 text-slate-600 dark:bg-slate-950 dark:text-slate-300">
         <Loader2 className="h-6 w-6 animate-spin text-blue-600 dark:text-blue-400" />
-        <p className="text-xs font-medium">Loading your DayAudit…</p>
+        <p className="text-xs font-medium">Loading your Daily Pal…</p>
       </div>
     );
   }
@@ -119,7 +119,7 @@ export function App() {
             <BrandLogo className="h-8 w-8 shrink-0 rounded-lg shadow-xs" />
             <div>
               <h1 className="text-sm font-bold tracking-tight text-slate-900 dark:text-slate-100">
-                DayAudit
+                Daily Pal
               </h1>
               <p className="text-[11px] text-slate-500 dark:text-slate-400">
                 Daily Habit &amp; Time Retrospection

@@ -24,7 +24,7 @@ export const HouseholdDashboardView: React.FC<HouseholdDashboardViewProps> = ({
     const csv = exportHouseholdCsv(household);
     triggerFileDownload(
       csv,
-      `dayaudit-routines-${getLocalDateString()}.csv`,
+      `dailypal-routines-${getLocalDateString()}.csv`,
       'text/csv;charset=utf-8;'
     );
   };

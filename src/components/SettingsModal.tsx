@@ -109,7 +109,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
         <div className="flex items-center justify-between border-b border-slate-100 pb-3 dark:border-slate-800">
           <div>
             <h2 className="text-base font-bold text-slate-900 dark:text-slate-100">
-              DayAudit Settings
+              Daily Pal Settings
             </h2>
             <p className="text-xs text-slate-500 dark:text-slate-400">
               Customize appearance, waking window, focus benchmark, and tags.

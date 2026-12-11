@@ -38,7 +38,7 @@ export const SignInScreen: React.FC<SignInScreenProps> = ({
         <div className="flex flex-col items-center text-center">
           <BrandLogo className="h-12 w-12 rounded-xl shadow-sm" />
           <h1 className="mt-4 text-xl font-bold tracking-tight text-slate-900 dark:text-slate-100">
-            DayAudit
+            Daily Pal
           </h1>
           <p className="mt-1 text-xs font-medium text-slate-500 dark:text-slate-400">
             Daily Habit &amp; Time Retrospection

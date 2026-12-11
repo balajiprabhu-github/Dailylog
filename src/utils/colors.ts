@@ -145,10 +145,10 @@ export const FOCUS_STYLES: Record<FocusLevel, ChipStyle> = {
     bar: 'bg-amber-500 dark:bg-amber-400',
   },
   'Rest / Off': {
-    bg: 'bg-slate-100 dark:bg-slate-800',
-    text: 'text-slate-600 dark:text-slate-300',
-    border: 'border-slate-300 dark:border-slate-700',
-    bar: 'bg-slate-400 dark:bg-slate-500',
+    bg: 'bg-violet-100 dark:bg-violet-900/70',
+    text: 'text-violet-800 dark:text-violet-200',
+    border: 'border-violet-300 dark:border-violet-500',
+    bar: 'bg-violet-500 dark:bg-violet-400',
   },
 };
 
