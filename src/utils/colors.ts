@@ -160,10 +160,10 @@ export const ALIGNMENT_STYLES: Record<HabitAlignment, ChipStyle> = {
     bar: 'bg-emerald-500 dark:bg-emerald-400',
   },
   Neutral: {
-    bg: 'bg-slate-100 dark:bg-slate-800',
-    text: 'text-slate-700 dark:text-slate-300',
-    border: 'border-slate-300 dark:border-slate-700',
-    bar: 'bg-slate-400 dark:bg-slate-500',
+    bg: 'bg-amber-100 dark:bg-amber-900/60',
+    text: 'text-amber-800 dark:text-amber-200',
+    border: 'border-amber-300 dark:border-amber-500',
+    bar: 'bg-amber-500 dark:bg-amber-400',
   },
   'Flaw / Leak': {
     bg: 'bg-rose-100 dark:bg-rose-950/70',
