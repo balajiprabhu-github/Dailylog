@@ -22,6 +22,7 @@ import { SettingsModal } from './components/SettingsModal';
 import { AccountMenu } from './components/AccountMenu';
 import { SignInScreen } from './components/SignInScreen';
 import { BrandLogo } from './components/BrandLogo';
+import { WhatsNewBanner } from './components/WhatsNewBanner';
 import { RoutinesHubView } from './components/routines/RoutinesHubView';
 
 export function App() {
@@ -108,11 +109,31 @@ export function App() {
     );
   }
 
-  const navItems: { id: AppView; label: string; icon: typeof Clock }[] = [
-    { id: 'daily', label: 'Daily Log', icon: Clock },
-    { id: 'routines', label: 'Partner Routines', icon: Users },
-    { id: 'history', label: 'History Archive', icon: History },
-    { id: 'monthly', label: 'Monthly Analysis', icon: BarChart3 },
+  const navItems: {
+    id: AppView;
+    label: string;
+    shortLabel: string;
+    icon: typeof Clock;
+  }[] = [
+    { id: 'daily', label: 'Daily Log', shortLabel: 'Daily', icon: Clock },
+    {
+      id: 'routines',
+      label: 'Partner Routines',
+      shortLabel: 'Routines',
+      icon: Users,
+    },
+    {
+      id: 'history',
+      label: 'History Archive',
+      shortLabel: 'History',
+      icon: History,
+    },
+    {
+      id: 'monthly',
+      label: 'Monthly Analysis',
+      shortLabel: 'Monthly',
+      icon: BarChart3,
+    },
   ];
 
   return (
@@ -132,7 +153,7 @@ export function App() {
             </div>
           </div>
 
-          <nav className="flex items-center gap-1 rounded-xl border border-slate-200 bg-slate-100/80 p-1 dark:border-slate-800 dark:bg-slate-800/80">
+          <nav className="hidden items-center gap-1 rounded-xl border border-slate-200 bg-slate-100/80 p-1 dark:border-slate-800 dark:bg-slate-800/80 md:flex">
             {navItems.map((item) => {
               const Icon = item.icon;
               const active = view === item.id;
@@ -196,7 +217,7 @@ export function App() {
       </header>
 
       {/* Main Content */}
-      <main className="mx-auto max-w-7xl px-4 py-6 sm:px-6">
+      <main className="mx-auto max-w-7xl px-4 py-6 pb-24 sm:px-6 md:pb-6">
         {authError && (
           <div className="mb-4 flex items-center justify-between rounded-xl border border-rose-200 bg-rose-50 px-4 py-2.5 text-xs font-medium text-rose-800 dark:border-rose-800 dark:bg-rose-950/60 dark:text-rose-200">
             <span>{authError}</span>
@@ -226,7 +247,9 @@ export function App() {
         )}
 
         {view === 'daily' && (
-          <DailyLogView
+          <>
+            <WhatsNewBanner />
+            <DailyLogView
             activeDate={activeDate}
             todayDate={todayDate}
             log={activeLog}
@@ -253,7 +276,8 @@ export function App() {
             calendarSyncNotice={calendarSyncNotice}
             onSyncCalendar={() => syncGoogleCalendar(activeDate)}
             onDismissCalendarNotice={dismissCalendarNotice}
-          />
+            />
+          </>
         )}
 
         {view === 'routines' && <RoutinesHubView user={user} />}
@@ -274,6 +298,40 @@ export function App() {
           <MonthlyView data={data} onLoadSample={loadSample} />
         )}
       </main>
+
+      {/* Mobile Bottom Navigation */}
+      <nav
+        aria-label="Mobile navigation"
+        className="fixed inset-x-0 bottom-0 z-30 border-t border-slate-200 bg-white/95 pb-[env(safe-area-inset-bottom)] backdrop-blur-md dark:border-slate-800 dark:bg-slate-900/95 md:hidden"
+      >
+        <div className="grid grid-cols-4">
+          {navItems.map((item) => {
+            const Icon = item.icon;
+            const active = view === item.id;
+            return (
+              <button
+                key={item.id}
+                type="button"
+                onClick={() => setView(item.id)}
+                className={`flex flex-col items-center justify-center gap-1 py-2.5 text-[11px] font-semibold transition ${
+                  active
+                    ? 'text-blue-600 dark:text-blue-400'
+                    : 'text-slate-500 hover:text-slate-800 dark:text-slate-400 dark:hover:text-slate-200'
+                }`}
+              >
+                <Icon
+                  className={`h-4 w-4 ${
+                    active
+                      ? 'text-blue-600 dark:text-blue-400'
+                      : 'text-slate-400 dark:text-slate-500'
+                  }`}
+                />
+                <span>{item.shortLabel}</span>
+              </button>
+            );
+          })}
+        </div>
+      </nav>
 
       <SettingsModal
         open={settingsOpen}

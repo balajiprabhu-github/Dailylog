@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from 'react';
-import { Copy, RotateCcw, CheckSquare, X } from 'lucide-react';
+import { Copy, RotateCcw, CheckSquare, X, Check, Pencil } from 'lucide-react';
 import {
   ALIGNMENT_OPTIONS,
   FOCUS_LEVELS,
@@ -22,6 +22,175 @@ interface DailyGridProps {
   onAddCategory: (name: string) => void;
   onManageCategories: () => void;
 }
+
+interface PlannedItem {
+  title: string;
+  time?: string;
+}
+
+function parsePlannedItems(raw: string): PlannedItem[] {
+  return raw
+    .split(/\s*·\s*|\n+/)
+    .map((part) => part.trim())
+    .filter(Boolean)
+    .map((part) => {
+      const match = part.match(/^(.*?)\s*\(([^()]+)\)$/);
+      if (match && match[1].trim()) {
+        return { title: match[1].trim(), time: match[2].trim() };
+      }
+      return { title: part };
+    });
+}
+
+function stripEmojis(text: string): string {
+  return text
+    .replace(/[\p{Emoji_Presentation}\p{Extended_Pictographic}\uFE0F\u200D]/gu, '')
+    .replace(/\s+/g, ' ')
+    .trim();
+}
+
+function resolvePlannedCategory(
+  rawTitle: string,
+  availableCategories: string[]
+): string {
+  const cleaned = stripEmojis(rawTitle) || rawTitle.trim();
+  const existing = availableCategories.find(
+    (c) => c.toLowerCase() === cleaned.toLowerCase()
+  );
+  return existing ?? cleaned;
+}
+
+interface PlannedCellProps {
+  value: string;
+  availableCategories: string[];
+  selectedCategories: string[];
+  onChange: (next: string) => void;
+  onToggleItem: (item: PlannedItem) => void;
+  rowIndex?: number;
+  onKeyDown?: (e: React.KeyboardEvent<HTMLTextAreaElement>) => void;
+  placeholder?: string;
+}
+
+const PlannedCell: React.FC<PlannedCellProps> = ({
+  value,
+  availableCategories,
+  selectedCategories,
+  onChange,
+  onToggleItem,
+  rowIndex,
+  onKeyDown,
+  placeholder = 'Add plan…',
+}) => {
+  const [editing, setEditing] = useState(false);
+  const items = parsePlannedItems(value);
+
+  if (editing) {
+    return (
+      <textarea
+        autoFocus
+        rows={Math.max(2, items.length)}
+        data-row={rowIndex}
+        data-col={rowIndex !== undefined ? 'planned' : undefined}
+        value={value}
+        onChange={(e) => onChange(e.target.value)}
+        onBlur={() => setEditing(false)}
+        onKeyDown={(e) => {
+          if (e.key === 'Escape') {
+            setEditing(false);
+            return;
+          }
+          onKeyDown?.(e);
+        }}
+        placeholder={placeholder}
+        className="w-full resize-y rounded-lg border border-blue-400 bg-white px-2.5 py-1.5 text-xs leading-relaxed text-slate-700 placeholder:text-slate-300 focus:outline-none focus:ring-2 focus:ring-blue-100 dark:border-blue-500 dark:bg-slate-800 dark:text-slate-200 dark:placeholder:text-slate-600 dark:focus:ring-blue-900"
+      />
+    );
+  }
+
+  if (items.length === 0) {
+    return (
+      <button
+        type="button"
+        onClick={() => setEditing(true)}
+        className="w-full rounded-lg border border-transparent px-2.5 py-1.5 text-left text-xs text-slate-300 transition hover:border-slate-200 hover:bg-slate-50/70 hover:text-slate-400 dark:text-slate-600 dark:hover:border-slate-700 dark:hover:bg-slate-800/50 dark:hover:text-slate-400"
+      >
+        {placeholder}
+      </button>
+    );
+  }
+
+  return (
+    <div className="group/planned relative flex w-full flex-col gap-1">
+      {items.map((item, i) => {
+        const resolvedCat = resolvePlannedCategory(
+          item.title,
+          availableCategories
+        );
+        const isChecked = selectedCategories.some(
+          (c) => c.toLowerCase() === resolvedCat.toLowerCase()
+        );
+        return (
+          <button
+            key={`${item.title}-${item.time ?? ''}-${i}`}
+            type="button"
+            onClick={() => onToggleItem(item)}
+            title={
+              isChecked
+                ? `Uncheck "${resolvedCat}" from category`
+                : `Followed plan: add "${resolvedCat}" to category`
+            }
+            className={`flex w-full items-center justify-between gap-2 rounded-md border px-2 py-1 text-left transition ${
+              isChecked
+                ? 'border-emerald-300/80 bg-emerald-50/80 dark:border-emerald-500/35 dark:bg-emerald-950/35'
+                : 'border-indigo-200/60 bg-indigo-50/60 hover:border-indigo-300 dark:border-indigo-500/20 dark:bg-indigo-950/35 dark:hover:border-indigo-400/40'
+            }`}
+          >
+            <span className="flex min-w-0 flex-1 items-center gap-1.5">
+              <span
+                className={`flex h-3.5 w-3.5 shrink-0 items-center justify-center rounded border transition ${
+                  isChecked
+                    ? 'border-emerald-600 bg-emerald-600 text-white dark:border-emerald-500 dark:bg-emerald-500'
+                    : 'border-indigo-300 bg-white/80 dark:border-indigo-500/50 dark:bg-slate-900/60'
+                }`}
+              >
+                {isChecked && <Check className="h-2.5 w-2.5 stroke-[3]" />}
+              </span>
+              <span
+                className={`min-w-0 flex-1 truncate text-[11px] font-medium leading-snug ${
+                  isChecked
+                    ? 'text-emerald-900 dark:text-emerald-200'
+                    : 'text-slate-700 dark:text-slate-200'
+                }`}
+              >
+                {item.title}
+              </span>
+            </span>
+            {item.time && (
+              <span
+                className={`shrink-0 rounded px-1.5 py-0.5 text-[10px] font-medium tabular-nums ${
+                  isChecked
+                    ? 'bg-emerald-100/80 text-emerald-700 dark:bg-emerald-900/50 dark:text-emerald-300'
+                    : 'bg-white/80 text-indigo-600 dark:bg-indigo-900/50 dark:text-indigo-300'
+                }`}
+              >
+                {item.time}
+              </span>
+            )}
+          </button>
+        );
+      })}
+      <button
+        type="button"
+        onClick={() => setEditing(true)}
+        title="Edit planned text"
+        aria-label="Edit planned text"
+        className="absolute -right-1 -top-1 hidden rounded-md border border-slate-200 bg-white p-1 text-slate-400 shadow-2xs hover:text-slate-700 group-hover/planned:inline-flex dark:border-slate-700 dark:bg-slate-800 dark:text-slate-400 dark:hover:text-slate-200"
+      >
+        <Pencil className="h-2.5 w-2.5" />
+      </button>
+    </div>
+  );
+};
 
 const FOCUS_SHORT: Record<FocusLevel, string> = {
   'High Focus': 'High',
@@ -115,6 +284,45 @@ export const DailyGrid: React.FC<DailyGridProps> = ({
       );
       prev?.focus();
     }
+  };
+
+  const togglePlannedItem = (entry: HourlyEntry, item: PlannedItem) => {
+    const categoryName = resolvePlannedCategory(
+      item.title,
+      availableCategories
+    );
+    if (!categoryName) return;
+
+    const alreadySelected = entry.categories.some(
+      (c) => c.toLowerCase() === categoryName.toLowerCase()
+    );
+
+    if (alreadySelected) {
+      onUpdateEntry(entry.hourSlot, {
+        categories: entry.categories.filter(
+          (c) => c.toLowerCase() !== categoryName.toLowerCase()
+        ),
+      });
+      return;
+    }
+
+    const existsInAvailable = availableCategories.some(
+      (c) => c.toLowerCase() === categoryName.toLowerCase()
+    );
+    if (!existsInAvailable) {
+      onAddCategory(categoryName);
+    }
+
+    const patch: Partial<HourlyEntry> = {
+      categories: [...entry.categories, categoryName],
+    };
+    if (!entry.alignment) {
+      patch.alignment = 'Aligned';
+    }
+    if (!entry.task.trim()) {
+      patch.task = categoryName;
+    }
+    onUpdateEntry(entry.hourSlot, patch);
   };
 
   const copyFromPrevious = (idx: number) => {
@@ -254,7 +462,7 @@ export const DailyGrid: React.FC<DailyGridProps> = ({
                   />
                 </th>
                 <th className="w-40 px-3 py-2.5">Hour</th>
-                <th className="min-w-[200px] px-3 py-2.5">Planned</th>
+                <th className="min-w-[235px] px-3 py-2.5">Planned</th>
                 <th className="min-w-[180px] px-3 py-2.5">Task / Activity</th>
               <th className="w-52 px-3 py-2.5">Category</th>
               <th className="w-48 px-3 py-2.5">Focus / Energy</th>
@@ -316,20 +524,18 @@ export const DailyGrid: React.FC<DailyGridProps> = ({
                   </td>
 
                   {/* Planned (Google Calendar / Manual) */}
-                  <td className="px-2 py-1.5">
-                    <textarea
-                      rows={2}
-                      data-row={idx}
-                      data-col="planned"
+                  <td className="px-2 py-1.5 align-top">
+                    <PlannedCell
                       value={entry.planned ?? ''}
-                      onChange={(e) =>
-                        onUpdateEntry(entry.hourSlot, {
-                          planned: e.target.value,
-                        })
+                      availableCategories={availableCategories}
+                      selectedCategories={entry.categories}
+                      rowIndex={idx}
+                      onChange={(planned) =>
+                        onUpdateEntry(entry.hourSlot, { planned })
                       }
+                      onToggleItem={(item) => togglePlannedItem(entry, item)}
                       onKeyDown={(e) => handleRowKeyDown(e, idx, 'planned')}
                       placeholder="Planned…"
-                      className="min-h-[52px] w-full resize-y rounded-lg border border-transparent bg-slate-50/60 px-2.5 py-1.5 text-xs leading-relaxed text-slate-600 placeholder:text-slate-300 hover:border-slate-200 focus:border-blue-400 focus:bg-white focus:outline-none focus:ring-2 focus:ring-blue-100 dark:bg-slate-800/40 dark:text-slate-300 dark:placeholder:text-slate-600 dark:hover:border-slate-700 dark:focus:bg-slate-800 dark:focus:ring-blue-900"
                     />
                   </td>
 
@@ -537,14 +743,15 @@ export const DailyGrid: React.FC<DailyGridProps> = ({
                 </div>
               </div>
 
-              <textarea
-                rows={2}
+              <PlannedCell
                 value={entry.planned ?? ''}
-                onChange={(e) =>
-                  onUpdateEntry(entry.hourSlot, { planned: e.target.value })
+                availableCategories={availableCategories}
+                selectedCategories={entry.categories}
+                onChange={(planned) =>
+                  onUpdateEntry(entry.hourSlot, { planned })
                 }
+                onToggleItem={(item) => togglePlannedItem(entry, item)}
                 placeholder="Planned (from Google Calendar)…"
-                className="min-h-[48px] w-full resize-y rounded-lg border border-slate-200 bg-slate-50/70 px-2.5 py-1.5 text-xs leading-relaxed text-slate-600 placeholder:text-slate-400 focus:border-blue-400 focus:bg-white focus:outline-none dark:border-slate-700 dark:bg-slate-800/50 dark:text-slate-300 dark:placeholder:text-slate-500 dark:focus:bg-slate-800"
               />
 
               <input

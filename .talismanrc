@@ -8,7 +8,7 @@ fileignoreconfig:
 - filename: src/components/CategoryPicker.tsx
   checksum: 2ba5b326931938bef847f9fc06be398cd5f14293cb78f3402a7eede5d1a5b99b
 - filename: src/App.tsx
-  checksum: 8eacf62c6e0cbb4cb087afe8be5f957fa4954e6c5c41185a84a2c342287eb96d
+  checksum: 83a077128d982eb32aa6f4711fd3835171bcfe3093b114df5bf2f3d9d19e2079
 - filename: src/components/SettingsModal.tsx
   checksum: 9473988c5fe8633e12e176c934b129151b11523a7d81ab2f6be5e6f309a6c389
 - filename: src/components/HorizontalBarChart.tsx
@@ -16,7 +16,7 @@ fileignoreconfig:
 - filename: src/utils/metrics.ts
   checksum: b9faadc5fe277bcbb5b035d4370c00283eeb3b8f08b121cf73ea636bf1b98e78
 - filename: src/components/DailyGrid.tsx
-  checksum: c6c60cc3bca9ceb889cff36ea05f980ba09f9c318df272bfd20105ae4d71f126
+  checksum: 7b4d122a11c290460a9f721fe8e16a6b56bce4858b015c5d6ec31abf5d5e5286
 - filename: src/components/MonthlyView.tsx
   checksum: 1a88fffa8368739321b28215f932b09f0b98817c52cc9fa3151ffa6f8018d968
 - filename: src/utils/storage.ts
@@ -49,4 +49,6 @@ fileignoreconfig:
   checksum: a731a2aadb5ffb3c7ca30743aabdf5d5a9702b2d6f0f0a78b23c1b382b5cd89e
 - filename: src/utils/googleCalendar.ts
   checksum: a741a79514e60078493e8b5c3e844e9ce7047a5f67c494748b7a8ee90abb2f3c
+- filename: src/components/WhatsNewBanner.tsx
+  checksum: 8197150a08d5cdb6c43e24b6c2bca0009883c937674f61f7ecf6248e5f780244
 version: "1.0"
