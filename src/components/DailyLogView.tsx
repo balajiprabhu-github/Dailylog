@@ -9,6 +9,8 @@ import {
   ArrowUpRight,
   Flame,
   Lightbulb,
+  RefreshCw,
+  X,
 } from 'lucide-react';
 import type {
   AppSettings,
@@ -37,6 +39,11 @@ interface DailyLogViewProps {
   onUpdateRetrospection: (patch: Partial<DailyRetrospection>) => void;
   onAddCategory: (name: string) => void;
   onManageCategories: () => void;
+  isCalendarSyncEnabled?: boolean;
+  calendarSyncing?: boolean;
+  calendarSyncNotice?: { type: 'success' | 'error'; message: string } | null;
+  onSyncCalendar?: () => void;
+  onDismissCalendarNotice?: () => void;
 }
 
 export const DailyLogView: React.FC<DailyLogViewProps> = ({
@@ -53,6 +60,11 @@ export const DailyLogView: React.FC<DailyLogViewProps> = ({
   onUpdateRetrospection,
   onAddCategory,
   onManageCategories,
+  isCalendarSyncEnabled = false,
+  calendarSyncing = false,
+  calendarSyncNotice = null,
+  onSyncCalendar,
+  onDismissCalendarNotice,
 }) => {
   const isToday = activeDate === todayDate;
   const totalSlots = log.entries.length;
@@ -154,8 +166,47 @@ export const DailyLogView: React.FC<DailyLogViewProps> = ({
             />
             <span className="text-xs text-slate-400 dark:text-slate-500">hrs</span>
           </div>
+          {isCalendarSyncEnabled && onSyncCalendar && (
+            <button
+              type="button"
+              onClick={onSyncCalendar}
+              disabled={calendarSyncing}
+              className="inline-flex items-center gap-1.5 rounded-lg border border-slate-200 bg-white px-2.5 py-1.5 text-xs font-medium text-slate-700 transition hover:border-blue-300 hover:bg-blue-50/50 hover:text-blue-700 disabled:cursor-not-allowed disabled:opacity-60 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200 dark:hover:border-blue-600 dark:hover:bg-blue-950/40 dark:hover:text-blue-300"
+              title="Sync planned schedule from Google Calendar for this date"
+            >
+              <RefreshCw
+                className={`h-3.5 w-3.5 text-blue-600 dark:text-blue-400 ${
+                  calendarSyncing ? 'animate-spin' : ''
+                }`}
+              />
+              <span>{calendarSyncing ? 'Syncing…' : 'Sync Calendar'}</span>
+            </button>
+          )}
         </div>
       </div>
+
+      {/* Google Calendar Sync Notice */}
+      {calendarSyncNotice && (
+        <div
+          className={`flex items-center justify-between gap-2 rounded-xl border px-4 py-2.5 text-xs font-medium ${
+            calendarSyncNotice.type === 'success'
+              ? 'border-emerald-200 bg-emerald-50 text-emerald-800 dark:border-emerald-800 dark:bg-emerald-950/50 dark:text-emerald-200'
+              : 'border-rose-200 bg-rose-50 text-rose-800 dark:border-rose-800 dark:bg-rose-950/50 dark:text-rose-200'
+          }`}
+        >
+          <span>{calendarSyncNotice.message}</span>
+          {onDismissCalendarNotice && (
+            <button
+              type="button"
+              onClick={onDismissCalendarNotice}
+              className="rounded p-0.5 hover:bg-black/5 dark:hover:bg-white/10"
+              aria-label="Dismiss calendar notice"
+            >
+              <X className="h-3.5 w-3.5" />
+            </button>
+          )}
+        </div>
+      )}
 
       {/* Yesterday's Adjustment Reminder */}
       {isToday && yesterdaysAdjustment && (
@@ -318,8 +369,47 @@ export const DailyLogView: React.FC<DailyLogViewProps> = ({
               />
             </div>
           </div>
+          {isCalendarSyncEnabled && onSyncCalendar && (
+            <button
+              type="button"
+              onClick={onSyncCalendar}
+              disabled={calendarSyncing}
+              className="inline-flex items-center gap-1.5 rounded-lg border border-slate-200 bg-white px-2.5 py-1.5 text-xs font-medium text-slate-700 transition hover:border-blue-300 hover:bg-blue-50/50 hover:text-blue-700 disabled:cursor-not-allowed disabled:opacity-60 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200 dark:hover:border-blue-600 dark:hover:bg-blue-950/40 dark:hover:text-blue-300"
+              title="Sync planned schedule from Google Calendar for this date"
+            >
+              <RefreshCw
+                className={`h-3.5 w-3.5 text-blue-600 dark:text-blue-400 ${
+                  calendarSyncing ? 'animate-spin' : ''
+                }`}
+              />
+              <span>{calendarSyncing ? 'Syncing…' : 'Sync Calendar'}</span>
+            </button>
+          )}
         </div>
       </div>
+
+      {/* Google Calendar Sync Notice */}
+      {calendarSyncNotice && (
+        <div
+          className={`flex items-center justify-between gap-2 rounded-xl border px-4 py-2.5 text-xs font-medium ${
+            calendarSyncNotice.type === 'success'
+              ? 'border-emerald-200 bg-emerald-50 text-emerald-800 dark:border-emerald-800 dark:bg-emerald-950/50 dark:text-emerald-200'
+              : 'border-rose-200 bg-rose-50 text-rose-800 dark:border-rose-800 dark:bg-rose-950/50 dark:text-rose-200'
+          }`}
+        >
+          <span>{calendarSyncNotice.message}</span>
+          {onDismissCalendarNotice && (
+            <button
+              type="button"
+              onClick={onDismissCalendarNotice}
+              className="rounded p-0.5 hover:bg-black/5 dark:hover:bg-white/10"
+              aria-label="Dismiss calendar notice"
+            >
+              <X className="h-3.5 w-3.5" />
+            </button>
+          )}
+        </div>
+      )}
     </div>
   );
 };

@@ -40,6 +40,10 @@ export function App() {
     setActiveDate,
     rolloverNotice,
     dismissRolloverNotice,
+    calendarSyncing,
+    calendarSyncNotice,
+    dismissCalendarNotice,
+    syncGoogleCalendar,
     getLogForDate,
     updateEntry,
     bulkUpdateEntries,
@@ -244,6 +248,11 @@ export function App() {
             }
             onAddCategory={addCustomCategory}
             onManageCategories={() => setSettingsOpen(true)}
+            isCalendarSyncEnabled={isFirebaseConfigured}
+            calendarSyncing={calendarSyncing}
+            calendarSyncNotice={calendarSyncNotice}
+            onSyncCalendar={() => syncGoogleCalendar(activeDate)}
+            onDismissCalendarNotice={dismissCalendarNotice}
           />
         )}
 

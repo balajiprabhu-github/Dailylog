@@ -93,7 +93,7 @@ export const DailyGrid: React.FC<DailyGridProps> = ({
   const handleRowKeyDown = (
     e: React.KeyboardEvent<HTMLInputElement | HTMLTextAreaElement>,
     rowIndex: number,
-    col: 'task' | 'notes'
+    col: 'planned' | 'task' | 'notes'
   ) => {
     const isTextarea = e.currentTarget.tagName === 'TEXTAREA';
     if (e.key === 'Enter' && (!isTextarea || !e.shiftKey)) {
@@ -254,7 +254,8 @@ export const DailyGrid: React.FC<DailyGridProps> = ({
                   />
                 </th>
                 <th className="w-40 px-3 py-2.5">Hour</th>
-              <th className="min-w-[180px] px-3 py-2.5">Task / Activity</th>
+                <th className="min-w-[200px] px-3 py-2.5">Planned</th>
+                <th className="min-w-[180px] px-3 py-2.5">Task / Activity</th>
               <th className="w-52 px-3 py-2.5">Category</th>
               <th className="w-48 px-3 py-2.5">Focus / Energy</th>
               <th className="w-44 px-3 py-2.5">Habit Alignment</th>
@@ -312,6 +313,24 @@ export const DailyGrid: React.FC<DailyGridProps> = ({
                         </span>
                       )}
                     </div>
+                  </td>
+
+                  {/* Planned (Google Calendar / Manual) */}
+                  <td className="px-2 py-1.5">
+                    <textarea
+                      rows={2}
+                      data-row={idx}
+                      data-col="planned"
+                      value={entry.planned ?? ''}
+                      onChange={(e) =>
+                        onUpdateEntry(entry.hourSlot, {
+                          planned: e.target.value,
+                        })
+                      }
+                      onKeyDown={(e) => handleRowKeyDown(e, idx, 'planned')}
+                      placeholder="Planned…"
+                      className="min-h-[52px] w-full resize-y rounded-lg border border-transparent bg-slate-50/60 px-2.5 py-1.5 text-xs leading-relaxed text-slate-600 placeholder:text-slate-300 hover:border-slate-200 focus:border-blue-400 focus:bg-white focus:outline-none focus:ring-2 focus:ring-blue-100 dark:bg-slate-800/40 dark:text-slate-300 dark:placeholder:text-slate-600 dark:hover:border-slate-700 dark:focus:bg-slate-800 dark:focus:ring-blue-900"
+                    />
                   </td>
 
                   {/* Task / Activity */}
@@ -517,6 +536,16 @@ export const DailyGrid: React.FC<DailyGridProps> = ({
                   })}
                 </div>
               </div>
+
+              <textarea
+                rows={2}
+                value={entry.planned ?? ''}
+                onChange={(e) =>
+                  onUpdateEntry(entry.hourSlot, { planned: e.target.value })
+                }
+                placeholder="Planned (from Google Calendar)…"
+                className="min-h-[48px] w-full resize-y rounded-lg border border-slate-200 bg-slate-50/70 px-2.5 py-1.5 text-xs leading-relaxed text-slate-600 placeholder:text-slate-400 focus:border-blue-400 focus:bg-white focus:outline-none dark:border-slate-700 dark:bg-slate-800/50 dark:text-slate-300 dark:placeholder:text-slate-500 dark:focus:bg-slate-800"
+              />
 
               <input
                 type="text"

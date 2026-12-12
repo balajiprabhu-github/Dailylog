@@ -22,6 +22,11 @@ import {
   isFirebaseConfigured,
 } from '../lib/firebase';
 import { getLocalDateString } from '../utils/date';
+import {
+  clearCachedToken,
+  fetchGoogleCalendarEventsForDate,
+  mapCalendarEventsToSlotPlans,
+} from '../utils/googleCalendar';
 import { generateSampleData } from '../utils/sampleData';
 import {
   loadData,
@@ -62,6 +67,11 @@ export function useRhythmLog() {
   const [todayDate, setTodayDate] = useState<string>(() => getLocalDateString());
   const [activeDate, setActiveDate] = useState<string>(() => getLocalDateString());
   const [rolloverNotice, setRolloverNotice] = useState<string | null>(null);
+  const [calendarSyncing, setCalendarSyncing] = useState(false);
+  const [calendarSyncNotice, setCalendarSyncNotice] = useState<{
+    type: 'success' | 'error';
+    message: string;
+  } | null>(null);
 
   const hasLoadedRemoteRef = useRef(false);
   const lastSyncedJsonRef = useRef<string>('');
@@ -355,6 +365,7 @@ export function useRhythmLog() {
   }, []);
 
   const signOutUser = useCallback(async () => {
+    clearCachedToken();
     if (!auth) return;
     await signOut(auth);
   }, []);
@@ -546,6 +557,69 @@ export function useRhythmLog() {
     [markLocalEdit]
   );
 
+  const syncGoogleCalendar = useCallback(
+    async (date: string) => {
+      setCalendarSyncing(true);
+      setCalendarSyncNotice(null);
+      try {
+        const events = await fetchGoogleCalendarEventsForDate(date);
+        markLocalEdit();
+        setData((prev) => {
+          const currentLog = syncLogSlots(
+            prev.dailyLogs[date],
+            prev.settings.activeStartHour,
+            prev.settings.activeEndHour
+          );
+          const slotPlans = mapCalendarEventsToSlotPlans(
+            events,
+            currentLog.entries.map((e) => e.hourSlot),
+            date
+          );
+          const nextEntries = currentLog.entries.map((entry) => {
+            const nextPlanned = slotPlans[entry.hourSlot] ?? '';
+            if (nextPlanned) {
+              return { ...entry, planned: nextPlanned };
+            }
+            const rest = { ...entry };
+            delete rest.planned;
+            return rest;
+          });
+          return {
+            ...prev,
+            dailyLogs: {
+              ...prev.dailyLogs,
+              [date]: {
+                ...currentLog,
+                entries: nextEntries,
+              },
+            },
+          };
+        });
+        setCalendarSyncNotice({
+          type: 'success',
+          message:
+            events.length > 0
+              ? `Synced ${events.length} Google Calendar event${events.length === 1 ? '' : 's'} for ${date}.`
+              : `No timed Google Calendar events found for ${date}.`,
+        });
+      } catch (err) {
+        const code = (err as { code?: string })?.code ?? '';
+        if (code !== 'auth/popup-closed-by-user') {
+          setCalendarSyncNotice({
+            type: 'error',
+            message:
+              err instanceof Error
+                ? err.message
+                : 'Failed to sync Google Calendar.',
+          });
+        }
+      } finally {
+        setCalendarSyncing(false);
+      }
+    },
+    [markLocalEdit]
+  );
+
   const importData = useCallback(
     (nextData: RhythmLogData) => {
       markLocalEdit();
@@ -585,6 +659,10 @@ export function useRhythmLog() {
     setActiveDate,
     rolloverNotice,
     dismissRolloverNotice: () => setRolloverNotice(null),
+    calendarSyncing,
+    calendarSyncNotice,
+    dismissCalendarNotice: () => setCalendarSyncNotice(null),
+    syncGoogleCalendar,
     getLogForDate,
     updateEntry,
     bulkUpdateEntries,

@@ -8,6 +8,7 @@ export type HabitAlignment = 'Aligned' | 'Neutral' | 'Flaw / Leak';
 
 export interface HourlyEntry {
   hourSlot: string;
+  planned?: string;
   task: string;
   categories: string[];
   focus: FocusLevel | '';

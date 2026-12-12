@@ -153,6 +153,9 @@ export function normalizeData(parsed: Partial<RhythmLogData>): RhythmLogData {
         entries: Array.isArray(log.entries)
           ? log.entries.map((e) => ({
               hourSlot: String(e.hourSlot ?? ''),
+              ...(typeof e.planned === 'string' && e.planned !== ''
+                ? { planned: e.planned }
+                : {}),
               task: String(e.task ?? ''),
               categories: Array.isArray(e.categories)
                 ? e.categories.map(String)
