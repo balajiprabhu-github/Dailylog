@@ -11,6 +11,7 @@ import {
   type RhythmLogData,
 } from '../types/log';
 import { generateHourSlots } from './date';
+import { normalizeLightDay, normalizeLightSettings } from './lightMode';
 import { flattenHourlyHistory, flattenRetrospectionHistory } from './metrics';
 
 export const STORAGE_KEY = 'rhythmlog_data_v1';
@@ -65,6 +66,7 @@ export function syncLogSlots(
       flawBottleneck: log.retrospection?.flawBottleneck ?? '',
       tomorrowsAdjustment: log.retrospection?.tomorrowsAdjustment ?? '',
     },
+    ...(log.light ? { light: log.light } : {}),
   };
 }
 
@@ -73,7 +75,11 @@ export function loadData(storageKey: string = STORAGE_KEY): RhythmLogData {
     const raw = localStorage.getItem(storageKey);
     if (!raw) {
       return {
-        settings: { ...DEFAULT_SETTINGS, categories: [...DEFAULT_CATEGORIES] },
+        settings: {
+          ...DEFAULT_SETTINGS,
+          categories: [...DEFAULT_CATEGORIES],
+          light: normalizeLightSettings(undefined),
+        },
         dailyLogs: {},
       };
     }
@@ -138,6 +144,7 @@ export function normalizeData(parsed: Partial<RhythmLogData>): RhythmLogData {
       parsed.settings?.theme === 'system'
         ? parsed.settings.theme
         : 'system',
+    light: normalizeLightSettings(parsed.settings?.light),
   };
 
   if (settings.activeEndHour <= settings.activeStartHour) {
@@ -177,6 +184,8 @@ export function normalizeData(parsed: Partial<RhythmLogData>): RhythmLogData {
           ),
         },
       };
+      const light = normalizeLightDay(log.light);
+      if (light) dailyLogs[dateKey].light = light;
     }
   }
 

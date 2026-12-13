@@ -8,11 +8,16 @@ import {
 } from 'firebase/auth';
 import { doc, onSnapshot, serverTimestamp, setDoc } from 'firebase/firestore';
 import {
+  type AnchorLog,
   type AppSettings,
+  type CheckInSlot,
   type DailyLog,
   type DailyRetrospection,
   DEFAULT_SETTINGS,
   type HourlyEntry,
+  type LeakAnswer,
+  type LightDay,
+  type LightSettings,
   type RhythmLogData,
 } from '../types/log';
 import {
@@ -460,6 +465,69 @@ export function useRhythmLog() {
     [markLocalEdit]
   );
 
+  /** Change one day's light-mode check-ins. */
+  const updateLightDay = useCallback(
+    (date: string, change: (day: LightDay) => LightDay) => {
+      markLocalEdit();
+      setData((prev) => {
+        const currentLog = syncLogSlots(
+          prev.dailyLogs[date],
+          prev.settings.activeStartHour,
+          prev.settings.activeEndHour
+        );
+        const next = change(
+          currentLog.light
+            ? { anchors: { ...currentLog.light.anchors }, leaks: { ...currentLog.light.leaks } }
+            : { anchors: {}, leaks: {} }
+        );
+        return {
+          ...prev,
+          dailyLogs: {
+            ...prev.dailyLogs,
+            [date]: { ...currentLog, light: next },
+          },
+        };
+      });
+    },
+    [markLocalEdit]
+  );
+
+  const setAnchorLog = useCallback(
+    (date: string, anchorId: string, log: AnchorLog | null) =>
+      updateLightDay(date, (day) => {
+        const anchors = { ...day.anchors };
+        if (log) anchors[anchorId] = log;
+        else delete anchors[anchorId];
+        return { ...day, anchors };
+      }),
+    [updateLightDay]
+  );
+
+  const setLeakAnswer = useCallback(
+    (date: string, leakId: string, slot: CheckInSlot, answer: LeakAnswer | null) =>
+      updateLightDay(date, (day) => {
+        const bySlot = { ...(day.leaks[leakId] ?? {}) };
+        if (answer === null) delete bySlot[slot];
+        else bySlot[slot] = answer;
+        return { ...day, leaks: { ...day.leaks, [leakId]: bySlot } };
+      }),
+    [updateLightDay]
+  );
+
+  const updateLightSettings = useCallback(
+    (patch: Partial<LightSettings>) => {
+      markLocalEdit();
+      setData((prev) => ({
+        ...prev,
+        settings: {
+          ...prev.settings,
+          light: { ...prev.settings.light, ...patch },
+        },
+      }));
+    },
+    [markLocalEdit]
+  );
+
   const updateSettings = useCallback(
     (patch: Partial<AppSettings>) => {
       markLocalEdit();
@@ -597,6 +665,9 @@ export function useRhythmLog() {
     bulkUpdateEntries,
     updateRetrospection,
     updateSettings,
+    setAnchorLog,
+    setLeakAnswer,
+    updateLightSettings,
     addCustomCategory,
     renameCategory,
     updateCategoryColor,
