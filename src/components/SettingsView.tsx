@@ -1,17 +1,13 @@
 import React, { useState } from 'react';
 import type { User } from 'firebase/auth';
 import {
-  Calendar,
   Check,
   Copy,
   ListChecks,
   LogOut,
-  RefreshCw,
   Users,
-  X,
 } from 'lucide-react';
 import type { useHousehold } from '../hooks/useHousehold';
-import { formatDisplayDate } from '../utils/date';
 import { getOrderedMembers } from '../utils/routinesMetrics';
 import { HouseholdSetupCard } from './routines/HouseholdSetupCard';
 import { RoutineManagerView } from './routines/RoutineManagerView';
@@ -19,12 +15,6 @@ import { RoutineManagerView } from './routines/RoutineManagerView';
 interface SettingsViewProps {
   user: User | null;
   householdCtl: ReturnType<typeof useHousehold>;
-  activeDate: string;
-  isCalendarSyncEnabled: boolean;
-  calendarSyncing: boolean;
-  calendarSyncNotice: { type: 'success' | 'error'; message: string } | null;
-  onSyncCalendar: () => void;
-  onDismissCalendarNotice: () => void;
   /** The preferences panel (appearance, hours, categories, data). */
   preferences: React.ReactNode;
 }
@@ -34,16 +24,10 @@ const cardClass =
 const headingClass =
   'flex items-center gap-2 text-sm font-semibold text-slate-900 dark:text-slate-100';
 
-/** Everything that is set up rather than logged: sync, routines, household. */
+/** Everything that is set up rather than logged: household, routines, preferences. */
 export const SettingsView: React.FC<SettingsViewProps> = ({
   user,
   householdCtl,
-  activeDate,
-  isCalendarSyncEnabled,
-  calendarSyncing,
-  calendarSyncNotice,
-  onSyncCalendar,
-  onDismissCalendarNotice,
   preferences,
 }) => {
   const {
@@ -70,56 +54,6 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
 
   return (
     <div className="mx-auto max-w-3xl space-y-5">
-      {/* Calendar sync */}
-      <section className={cardClass} aria-label="Google Calendar">
-        <h2 className={headingClass}>
-          <Calendar className="h-4 w-4 text-blue-600 dark:text-blue-400" />
-          Google Calendar
-        </h2>
-        <p className="mt-1 text-xs text-slate-500 dark:text-slate-400">
-          Pulls your calendar events into the Planned column of the Log.
-          Read-only.
-        </p>
-        {isCalendarSyncEnabled ? (
-          <button
-            type="button"
-            onClick={onSyncCalendar}
-            disabled={calendarSyncing}
-            className="mt-3 inline-flex min-h-9 items-center gap-1.5 rounded-lg border border-slate-200 bg-white px-3 py-1.5 text-xs font-semibold text-slate-700 transition hover:bg-slate-50 disabled:opacity-60 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200 dark:hover:bg-slate-700"
-          >
-            <RefreshCw
-              className={`h-3.5 w-3.5 ${calendarSyncing ? 'animate-spin' : ''}`}
-            />
-            {calendarSyncing
-              ? 'Syncing…'
-              : `Sync ${formatDisplayDate(activeDate)}`}
-          </button>
-        ) : (
-          <p className="mt-3 text-xs text-slate-500 dark:text-slate-400">
-            Sign in with Google to sync your calendar.
-          </p>
-        )}
-        {calendarSyncNotice && (
-          <div
-            className={`mt-3 flex items-center justify-between gap-2 rounded-lg border px-3 py-2 text-xs ${
-              calendarSyncNotice.type === 'success'
-                ? 'border-emerald-200 bg-emerald-50 text-emerald-800 dark:border-emerald-800 dark:bg-emerald-950/50 dark:text-emerald-200'
-                : 'border-rose-200 bg-rose-50 text-rose-800 dark:border-rose-800 dark:bg-rose-950/50 dark:text-rose-200'
-            }`}
-          >
-            <span>{calendarSyncNotice.message}</span>
-            <button
-              type="button"
-              onClick={onDismissCalendarNotice}
-              aria-label="Dismiss calendar notice"
-              className="rounded p-0.5"
-            >
-              <X className="h-3.5 w-3.5" />
-            </button>
-          </div>
-        )}
-      </section>
-
       {/* Household */}
       <section className={cardClass} aria-label="Household">
         <h2 className={headingClass}>

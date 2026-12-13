@@ -13,6 +13,7 @@ import type { AppView } from './types/log';
 import { useRhythmLog } from './hooks/useRhythmLog';
 import { shiftDate } from './utils/date';
 import { computeFocusStreak } from './utils/metrics';
+import { getQuickActivities } from './utils/quickPicks';
 import { DailyLogView } from './components/DailyLogView';
 import { AnalyticsView } from './components/AnalyticsView';
 import { SettingsView } from './components/SettingsView';
@@ -39,10 +40,6 @@ export function App() {
     setActiveDate,
     rolloverNotice,
     dismissRolloverNotice,
-    calendarSyncing,
-    calendarSyncNotice,
-    dismissCalendarNotice,
-    syncGoogleCalendar,
     getLogForDate,
     updateEntry,
     bulkUpdateEntries,
@@ -74,6 +71,11 @@ export function App() {
         todayDate
       ),
     [data.dailyLogs, data.settings.targetFocusHours, todayDate]
+  );
+
+  const quickActivities = useMemo(
+    () => getQuickActivities(data.dailyLogs, activeDate),
+    [data.dailyLogs, activeDate]
   );
 
   const isDarkActive =
@@ -254,6 +256,7 @@ export function App() {
             }
             onAddCategory={addCustomCategory}
             onManageCategories={() => setView('settings')}
+            quickActivities={quickActivities}
             household={householdCtl.household}
             currentUid={user?.uid}
             onSetRoutineStatus={(date, routineId, status) =>
@@ -281,12 +284,6 @@ export function App() {
           <SettingsView
             user={user}
             householdCtl={householdCtl}
-            activeDate={activeDate}
-            isCalendarSyncEnabled={isFirebaseConfigured && Boolean(user)}
-            calendarSyncing={calendarSyncing}
-            calendarSyncNotice={calendarSyncNotice}
-            onSyncCalendar={() => syncGoogleCalendar(activeDate)}
-            onDismissCalendarNotice={dismissCalendarNotice}
             preferences={
               <SettingsModal
                 open
