@@ -1,8 +1,8 @@
 import React, { useState } from 'react';
 import type { User } from 'firebase/auth';
-import { BarChart3, BarChart2, CalendarRange, History } from 'lucide-react';
+import { BarChart3, BarChart2, CalendarRange, Feather, History } from 'lucide-react';
 import type { useHousehold } from '../hooks/useHousehold';
-import type { RhythmLogData } from '../types/log';
+import type { LightSettings, RhythmLogData } from '../types/log';
 import {
   getOrderedMembers,
   householdViewFor,
@@ -11,8 +11,9 @@ import { HistoryView } from './HistoryView';
 import { MonthlyView } from './MonthlyView';
 import { HouseholdDashboardView } from './routines/HouseholdDashboardView';
 import { WeeklyGridView } from './routines/WeeklyGridView';
+import { LightWeekView } from './light/LightWeekView';
 
-type AnalyticsTab = 'monthly' | 'history' | 'week' | 'routines';
+type AnalyticsTab = 'light' | 'monthly' | 'history' | 'week' | 'routines';
 
 interface AnalyticsViewProps {
   data: RhythmLogData;
@@ -21,6 +22,8 @@ interface AnalyticsViewProps {
   onJumpToDate: (date: string) => void;
   onImportData: (data: RhythmLogData) => void;
   onLoadSample: () => void;
+  todayDate: string;
+  onUpdateLight: (patch: Partial<LightSettings>) => void;
 }
 
 export const AnalyticsView: React.FC<AnalyticsViewProps> = ({
@@ -30,14 +33,17 @@ export const AnalyticsView: React.FC<AnalyticsViewProps> = ({
   onJumpToDate,
   onImportData,
   onLoadSample,
+  todayDate,
+  onUpdateLight,
 }) => {
-  const [tab, setTab] = useState<AnalyticsTab>('monthly');
+  const [tab, setTab] = useState<AnalyticsTab>('light');
   const { household, setCheckInStatus } = householdCtl;
   const visible = household && user ? householdViewFor(household, user.uid) : null;
   const members = visible && user ? getOrderedMembers(visible, user.uid) : [];
 
   const tabs: { id: AnalyticsTab; label: string; icon: typeof History }[] = [
-    { id: 'monthly', label: 'Monthly', icon: BarChart3 },
+    { id: 'light', label: 'This week', icon: Feather },
+    { id: 'monthly', label: 'Hourly monthly', icon: BarChart3 },
     { id: 'history', label: 'History', icon: History },
     ...(visible
       ? [
@@ -76,6 +82,15 @@ export const AnalyticsView: React.FC<AnalyticsViewProps> = ({
           );
         })}
       </div>
+
+      {tab === 'light' && (
+        <LightWeekView
+          dailyLogs={data.dailyLogs}
+          light={data.settings.light}
+          todayDate={todayDate}
+          onUpdateLight={onUpdateLight}
+        />
+      )}
 
       {tab === 'monthly' && <MonthlyView data={data} onLoadSample={onLoadSample} />}
 

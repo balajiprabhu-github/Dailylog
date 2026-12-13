@@ -23,6 +23,9 @@ import { SignInScreen } from './components/SignInScreen';
 import { BrandLogo } from './components/BrandLogo';
 import { WhatsNewBanner } from './components/WhatsNewBanner';
 import { useHousehold } from './hooks/useHousehold';
+import { LightLogView } from './components/light/LightLogView';
+import { LightSettingsSection } from './components/light/LightSettingsSection';
+import { DailyRoutineStrip } from './components/routines/DailyRoutineStrip';
 
 export function App() {
   const {
@@ -52,6 +55,9 @@ export function App() {
     importData,
     loadSample,
     clearAllData,
+    setAnchorLog,
+    setLeakAnswer,
+    updateLightSettings,
   } = useRhythmLog();
 
   const householdCtl = useHousehold(user);
@@ -237,9 +243,53 @@ export function App() {
           </div>
         )}
 
-        {view === 'log' && (
+        {view === 'log' && data.settings.light.logMode === 'light' && (
           <>
             <WhatsNewBanner />
+            <LightLogView
+              key={activeDate}
+              date={activeDate}
+              todayDate={todayDate}
+              light={data.settings.light}
+              day={data.dailyLogs[activeDate]?.light}
+              onChangeDate={setActiveDate}
+              onSetAnchor={(id, log) => setAnchorLog(activeDate, id, log)}
+              onSetLeak={(id, slot, answer) =>
+                setLeakAnswer(activeDate, id, slot, answer)
+              }
+              onSwitchMode={(mode) => updateLightSettings({ logMode: mode })}
+              onOpenSettings={() => setView('settings')}
+              routines={
+                householdCtl.household && user ? (
+                  <DailyRoutineStrip
+                    household={householdCtl.household}
+                    currentUid={user.uid}
+                    date={activeDate}
+                    onSetStatus={(date, routineId, status) =>
+                      void householdCtl.setCheckInStatus(date, routineId, status)
+                    }
+                  />
+                ) : null
+              }
+            />
+          </>
+        )}
+
+        {view === 'log' && data.settings.light.logMode === 'audit' && (
+          <>
+            <WhatsNewBanner />
+            <div className="mb-4 flex items-center justify-between rounded-xl border border-slate-200 bg-white px-4 py-2.5 text-xs dark:border-slate-800 dark:bg-slate-900">
+              <span className="text-slate-600 dark:text-slate-300">
+                Audit day: logging hour by hour.
+              </span>
+              <button
+                type="button"
+                onClick={() => updateLightSettings({ logMode: 'light' })}
+                className="font-semibold text-blue-600 hover:underline dark:text-blue-400"
+              >
+                Back to light mode
+              </button>
+            </div>
             <DailyLogView
             activeDate={activeDate}
             todayDate={todayDate}
@@ -283,6 +333,8 @@ export function App() {
             }}
             onImportData={importData}
             onLoadSample={loadSample}
+            todayDate={todayDate}
+            onUpdateLight={updateLightSettings}
           />
         )}
 
@@ -290,6 +342,12 @@ export function App() {
           <SettingsView
             user={user}
             householdCtl={householdCtl}
+            lightSettings={
+              <LightSettingsSection
+                light={data.settings.light}
+                onUpdate={updateLightSettings}
+              />
+            }
             preferences={
               <SettingsModal
                 open

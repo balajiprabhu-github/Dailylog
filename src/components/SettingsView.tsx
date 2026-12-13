@@ -17,6 +17,8 @@ interface SettingsViewProps {
   householdCtl: ReturnType<typeof useHousehold>;
   /** The preferences panel (appearance, hours, categories, data). */
   preferences: React.ReactNode;
+  /** Light-mode setup (anchors, leaks, reasons). */
+  lightSettings?: React.ReactNode;
 }
 
 const cardClass =
@@ -29,6 +31,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
   user,
   householdCtl,
   preferences,
+  lightSettings,
 }) => {
   const {
     household,
@@ -54,6 +57,8 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
 
   return (
     <div className="mx-auto max-w-3xl space-y-5">
+      {lightSettings}
+
       {/* Household */}
       <section className={cardClass} aria-label="Household">
         <h2 className={headingClass}>
