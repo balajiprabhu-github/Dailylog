@@ -20,7 +20,7 @@ import { getCategoryStyle } from '../utils/colors';
 import { formatDisplayDate, shiftDate } from '../utils/date';
 import { computeDailyMetrics } from '../utils/metrics';
 import { DailyGrid } from './DailyGrid';
-import type { QuickActivity } from '../utils/quickPicks';
+import type { ActivityPick } from '../utils/quickPicks';
 import { HorizontalBarChart } from './HorizontalBarChart';
 import { Scorecard } from './Scorecard';
 import { DailyRoutineStrip } from './routines/DailyRoutineStrip';
@@ -40,7 +40,7 @@ interface DailyLogViewProps {
   onUpdateRetrospection: (patch: Partial<DailyRetrospection>) => void;
   onAddCategory: (name: string) => void;
   onManageCategories: () => void;
-  quickActivities?: QuickActivity[];
+  getActivityPicks?: (hourSlot: string) => ActivityPick[];
   household?: HouseholdData | null;
   currentUid?: string;
   onSetRoutineStatus?: (
@@ -64,7 +64,7 @@ export const DailyLogView: React.FC<DailyLogViewProps> = ({
   onUpdateRetrospection,
   onAddCategory,
   onManageCategories,
-  quickActivities,
+  getActivityPicks,
   household,
   currentUid,
   onSetRoutineStatus,
@@ -208,7 +208,7 @@ export const DailyLogView: React.FC<DailyLogViewProps> = ({
         availableCategories={settings.categories}
         categoryColors={settings.categoryColors}
         isToday={isToday}
-        quickActivities={quickActivities}
+        getActivityPicks={getActivityPicks}
         onUpdateEntry={onUpdateEntry}
         onBulkUpdateEntries={onBulkUpdateEntries}
         onAddCategory={onAddCategory}

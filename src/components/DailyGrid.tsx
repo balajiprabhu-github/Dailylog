@@ -2,6 +2,7 @@ import React, { useEffect, useRef, useState } from 'react';
 import {
   CheckSquare,
   ChevronDown,
+  Check,
   ChevronRight,
   Copy,
   MessageSquare,
@@ -23,7 +24,7 @@ import {
 } from '../utils/colors';
 import { formatHourSlot } from '../utils/date';
 import { isEntryLogged } from '../utils/metrics';
-import type { QuickActivity } from '../utils/quickPicks';
+import type { ActivityPick } from '../utils/quickPicks';
 import { CategoryPicker } from './CategoryPicker';
 
 interface DailyGridProps {
@@ -31,8 +32,8 @@ interface DailyGridProps {
   availableCategories: string[];
   categoryColors?: Record<string, string>;
   isToday: boolean;
-  /** Activities you log most often, offered as one-tap picks. */
-  quickActivities?: QuickActivity[];
+  /** Ranked one-tap picks for an hour (usual-at-this-hour first). */
+  getActivityPicks?: (hourSlot: string) => ActivityPick[];
   onUpdateEntry: (hourSlot: string, patch: Partial<HourlyEntry>) => void;
   onBulkUpdateEntries: (hourSlots: string[], patch: Partial<HourlyEntry>) => void;
   onAddCategory: (name: string) => void;
@@ -81,7 +82,7 @@ export const DailyGrid: React.FC<DailyGridProps> = ({
   availableCategories,
   categoryColors,
   isToday,
-  quickActivities = [],
+  getActivityPicks,
   onUpdateEntry,
   onBulkUpdateEntries,
   onAddCategory,
@@ -101,6 +102,8 @@ export const DailyGrid: React.FC<DailyGridProps> = ({
   const [customDraft, setCustomDraft] = useState('');
   const [showCustom, setShowCustom] = useState(false);
   const [noteOpen, setNoteOpen] = useState(false);
+  const [showMore, setShowMore] = useState(false);
+  const [search, setSearch] = useState('');
   const rowRefs = useRef<Record<string, HTMLLIElement | null>>({});
 
   useEffect(() => {
@@ -116,6 +119,8 @@ export const DailyGrid: React.FC<DailyGridProps> = ({
     setShowCustom(false);
     setCustomDraft('');
     setNoteOpen(false);
+    setShowMore(false);
+    setSearch('');
     if (slot) {
       window.requestAnimationFrame(() =>
         rowRefs.current[slot]?.scrollIntoView({ block: 'nearest', behavior: 'smooth' })
@@ -143,24 +148,28 @@ export const DailyGrid: React.FC<DailyGridProps> = ({
     );
   };
 
-  const pickActivity = (idx: number, activity: QuickActivity) => {
-    const entry = entries[idx];
-    const same = entry.task.trim().toLowerCase() === activity.task.toLowerCase();
-    update(
-      idx,
-      same
-        ? { task: '', categories: [] }
-        : { task: activity.task, categories: [...activity.categories] }
-    );
-  };
+  const isPicked = (entry: HourlyEntry, pick: ActivityPick) =>
+    pick.kind === 'category'
+      ? entry.categories.includes(pick.label)
+      : entry.task.trim().toLowerCase() === pick.label.toLowerCase();
 
-  const toggleCategory = (idx: number, category: string) => {
+  const togglePick = (idx: number, pick: ActivityPick) => {
     const entry = entries[idx];
-    const has = entry.categories.includes(category);
-    const categories = has
-      ? entry.categories.filter((c) => c !== category)
-      : [...entry.categories, category];
-    update(idx, { categories });
+    if (pick.kind === 'task') {
+      update(
+        idx,
+        isPicked(entry, pick)
+          ? { task: '', categories: [] }
+          : { task: pick.label, categories: [...pick.categories] }
+      );
+      return;
+    }
+    const has = entry.categories.includes(pick.label);
+    update(idx, {
+      categories: has
+        ? entry.categories.filter((c) => c !== pick.label)
+        : [...entry.categories, pick.label],
+    });
   };
 
   const saveCustom = (idx: number) => {
@@ -403,106 +412,135 @@ export const DailyGrid: React.FC<DailyGridProps> = ({
                 {isOpen && (
                   <div className="space-y-4 px-4 pb-4 pt-1 sm:pl-[8.5rem]">
                     {/* What did you do */}
-                    <div className="space-y-2">
-                      <p className={sectionLabel}>What did you do?</p>
-                      {quickActivities.length > 0 && (
-                        <div className="flex flex-wrap gap-2">
-                          {quickActivities.map((a) => {
-                            const on =
-                              entry.task.trim().toLowerCase() === a.task.toLowerCase();
-                            return (
-                              <button
-                                key={a.task}
-                                type="button"
-                                aria-pressed={on}
-                                onClick={() => pickActivity(idx, a)}
-                                className={`${tapBase} ${on ? tapOn : tapIdle}`}
-                              >
-                                {a.task}
-                              </button>
-                            );
-                          })}
-                        </div>
-                      )}
-                      <div className="flex flex-wrap gap-1.5">
-                        {availableCategories.map((c) => {
-                          const on = entry.categories.includes(c);
-                          const st = getCategoryStyle(c, categoryColors);
-                          return (
-                            <button
-                              key={c}
-                              type="button"
-                              aria-pressed={on}
-                              onClick={() => toggleCategory(idx, c)}
-                              className={`inline-flex min-h-8 items-center rounded-full border px-2.5 py-1 text-[11px] font-medium transition active:scale-95 ${
-                                on
-                                  ? `${st.bg} ${st.text} ${st.border} ring-2 ring-blue-400/60`
-                                  : 'border-slate-200 bg-white text-slate-600 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-300'
-                              }`}
-                            >
-                              {c}
-                            </button>
+                    {(() => {
+                      const all = getActivityPicks
+                        ? getActivityPicks(entry.hourSlot)
+                        : availableCategories.map(
+                            (c): ActivityPick => ({ label: c, kind: 'category', categories: [] })
                           );
-                        })}
-                        <button
-                          type="button"
-                          onClick={onManageCategories}
-                          className="inline-flex min-h-8 items-center rounded-full border border-dashed border-slate-300 px-2.5 py-1 text-[11px] text-slate-500 dark:border-slate-600 dark:text-slate-400"
-                        >
-                          Edit categories
-                        </button>
-                      </div>
-                      {showCustom ? (
-                        <form
-                          className="flex gap-2"
-                          onSubmit={(e) => {
-                            e.preventDefault();
-                            saveCustom(idx);
-                          }}
-                        >
-                          <label className="sr-only" htmlFor={`custom-${idx}`}>
-                            Custom activity
-                          </label>
-                          <input
-                            id={`custom-${idx}`}
-                            autoFocus
-                            value={customDraft}
-                            onChange={(e) => setCustomDraft(e.target.value)}
-                            placeholder={entry.task || 'Type what you did'}
-                            className="min-h-9 flex-1 rounded-lg border border-slate-300 bg-white px-3 text-sm text-slate-900 focus:border-blue-500 focus:outline-none dark:border-slate-600 dark:bg-slate-800 dark:text-slate-100"
-                          />
-                          <button type="submit" className={`${tapBase} ${tapOn}`}>
-                            Save
-                          </button>
+                      const top = all.slice(0, 6);
+                      const extraSelected = all
+                        .slice(6)
+                        .filter((p) => isPicked(entry, p));
+                      const visible = [...top, ...extraSelected];
+                      const rest = all
+                        .slice(6)
+                        .filter((p) => !isPicked(entry, p))
+                        .filter((p) =>
+                          p.label.toLowerCase().includes(search.trim().toLowerCase())
+                        );
+                      const chip = (p: ActivityPick) => {
+                        const on = isPicked(entry, p);
+                        return (
                           <button
+                            key={`${p.kind}:${p.label}`}
                             type="button"
-                            onClick={() => setShowCustom(false)}
-                            aria-label="Cancel custom activity"
-                            className={`${tapBase} ${tapIdle}`}
+                            aria-pressed={on}
+                            onClick={() => togglePick(idx, p)}
+                            className={`${tapBase} ${on ? tapOn : tapIdle}`}
                           >
-                            <X className="h-3.5 w-3.5" />
+                            {on && <Check className="h-3.5 w-3.5 stroke-[3]" />}
+                            {p.label}
                           </button>
-                        </form>
-                      ) : (
-                        <button
-                          type="button"
-                          onClick={() => {
-                            setCustomDraft(entry.task);
-                            setShowCustom(true);
-                          }}
-                          className={`${tapBase} ${tapIdle}`}
-                        >
-                          <Plus className="h-3.5 w-3.5" />
-                          {entry.task ? 'Edit text' : 'Something else'}
-                        </button>
-                      )}
-                    </div>
+                        );
+                      };
+                      return (
+                        <div className="space-y-2">
+                          <div className="flex flex-wrap gap-2">
+                            {visible.map(chip)}
+                            {rest.length > 0 || showMore ? (
+                              <button
+                                type="button"
+                                aria-expanded={showMore}
+                                onClick={() => setShowMore((v) => !v)}
+                                className={`${tapBase} ${tapIdle} border-dashed`}
+                              >
+                                {showMore ? 'Less' : `More (${all.length - 6})`}
+                              </button>
+                            ) : null}
+                            {!showCustom && (
+                              <button
+                                type="button"
+                                onClick={() => {
+                                  setCustomDraft(entry.task);
+                                  setShowCustom(true);
+                                }}
+                                className={`${tapBase} ${tapIdle} border-dashed`}
+                              >
+                                <Plus className="h-3.5 w-3.5" />
+                                {entry.task ? 'Edit text' : 'Other'}
+                              </button>
+                            )}
+                          </div>
+                          {showMore && (
+                            <div className="space-y-2 rounded-lg border border-slate-200 p-2.5 dark:border-slate-700">
+                              <label className="sr-only" htmlFor={`search-${idx}`}>
+                                Search activities
+                              </label>
+                              <input
+                                id={`search-${idx}`}
+                                autoFocus
+                                value={search}
+                                onChange={(e) => setSearch(e.target.value)}
+                                placeholder="Search"
+                                className="min-h-9 w-full rounded-lg border border-slate-300 bg-white px-3 text-sm text-slate-900 focus:border-blue-500 focus:outline-none dark:border-slate-600 dark:bg-slate-800 dark:text-slate-100"
+                              />
+                              <div className="flex flex-wrap gap-2">
+                                {rest.length > 0 ? (
+                                  rest.map(chip)
+                                ) : (
+                                  <span className="text-xs text-slate-500 dark:text-slate-400">
+                                    Nothing matches. Use Other to type it.
+                                  </span>
+                                )}
+                              </div>
+                            </div>
+                          )}
+                          {showCustom && (
+                            <form
+                              className="flex gap-2"
+                              onSubmit={(e) => {
+                                e.preventDefault();
+                                saveCustom(idx);
+                              }}
+                            >
+                              <label className="sr-only" htmlFor={`custom-${idx}`}>
+                                Custom activity
+                              </label>
+                              <input
+                                id={`custom-${idx}`}
+                                autoFocus
+                                value={customDraft}
+                                onChange={(e) => setCustomDraft(e.target.value)}
+                                placeholder="Type what you did"
+                                className="min-h-9 flex-1 rounded-lg border border-slate-300 bg-white px-3 text-sm text-slate-900 focus:border-blue-500 focus:outline-none dark:border-slate-600 dark:bg-slate-800 dark:text-slate-100"
+                              />
+                              <button type="submit" className={`${tapBase} ${tapOn}`}>
+                                Save
+                              </button>
+                              <button
+                                type="button"
+                                onClick={() => setShowCustom(false)}
+                                aria-label="Cancel custom activity"
+                                className={`${tapBase} ${tapIdle}`}
+                              >
+                                <X className="h-3.5 w-3.5" />
+                              </button>
+                            </form>
+                          )}
+                        </div>
+                      );
+                    })()}
 
                     {/* Focus + alignment */}
-                    <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-                      <div className="space-y-2">
-                        <p className={sectionLabel}>Focus / energy</p>
-                        <div className="grid grid-cols-4 gap-1.5">
+                    <div className="flex flex-wrap items-center gap-x-5 gap-y-2">
+                      <div
+                        role="group"
+                        aria-label="Focus"
+                        className="flex items-center gap-2"
+                      >
+                        <span className={sectionLabel}>Focus</span>
+                        <div className="inline-flex overflow-hidden rounded-lg border border-slate-200 dark:border-slate-700">
                           {FOCUS_LEVELS.map((level) => {
                             const st = FOCUS_STYLES[level];
                             const on = entry.focus === level;
@@ -513,8 +551,10 @@ export const DailyGrid: React.FC<DailyGridProps> = ({
                                 aria-pressed={on}
                                 title={level}
                                 onClick={() => update(idx, { focus: on ? '' : level })}
-                                className={`min-h-10 rounded-lg border text-xs font-semibold transition active:scale-95 ${
-                                  on ? `${st.bg} ${st.text} ${st.border} ring-2 ring-blue-400/60` : tapIdle
+                                className={`min-h-9 border-r border-slate-200 px-3 text-xs font-semibold last:border-r-0 dark:border-slate-700 ${
+                                  on
+                                    ? `${st.bg} ${st.text}`
+                                    : 'bg-white text-slate-600 hover:bg-slate-50 dark:bg-slate-800 dark:text-slate-300 dark:hover:bg-slate-700'
                                 }`}
                               >
                                 {FOCUS_SHORT[level]}
@@ -523,9 +563,13 @@ export const DailyGrid: React.FC<DailyGridProps> = ({
                           })}
                         </div>
                       </div>
-                      <div className="space-y-2">
-                        <p className={sectionLabel}>Was it the plan?</p>
-                        <div className="grid grid-cols-3 gap-1.5">
+                      <div
+                        role="group"
+                        aria-label="Was it the plan?"
+                        className="flex items-center gap-2"
+                      >
+                        <span className={sectionLabel}>Plan</span>
+                        <div className="inline-flex overflow-hidden rounded-lg border border-slate-200 dark:border-slate-700">
                           {ALIGNMENT_OPTIONS.map((opt) => {
                             const st = ALIGNMENT_STYLES[opt];
                             const on = entry.alignment === opt;
@@ -536,8 +580,10 @@ export const DailyGrid: React.FC<DailyGridProps> = ({
                                 aria-pressed={on}
                                 title={opt}
                                 onClick={() => update(idx, { alignment: on ? '' : opt })}
-                                className={`min-h-10 rounded-lg border text-xs font-semibold transition active:scale-95 ${
-                                  on ? `${st.bg} ${st.text} ${st.border} ring-2 ring-blue-400/60` : tapIdle
+                                className={`min-h-9 border-r border-slate-200 px-3 text-xs font-semibold last:border-r-0 dark:border-slate-700 ${
+                                  on
+                                    ? `${st.bg} ${st.text}`
+                                    : 'bg-white text-slate-600 hover:bg-slate-50 dark:bg-slate-800 dark:text-slate-300 dark:hover:bg-slate-700'
                                 }`}
                               >
                                 {ALIGNMENT_SHORT[opt]}
@@ -567,12 +613,12 @@ export const DailyGrid: React.FC<DailyGridProps> = ({
                       </div>
                     ) : null}
 
-                    <div className="flex flex-wrap items-center gap-2">
+                    <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
                       {!noteOpen && !entry.notes.trim() && (
                         <button
                           type="button"
                           onClick={() => setNoteOpen(true)}
-                          className={`${tapBase} ${tapIdle}`}
+                          className="inline-flex min-h-8 items-center gap-1 rounded px-1 text-xs font-medium text-slate-500 hover:text-slate-900 dark:text-slate-400 dark:hover:text-slate-100"
                         >
                           <MessageSquare className="h-3.5 w-3.5" />
                           Add note
@@ -582,7 +628,7 @@ export const DailyGrid: React.FC<DailyGridProps> = ({
                         <button
                           type="button"
                           onClick={() => copyFromPrevious(idx)}
-                          className={`${tapBase} ${tapIdle}`}
+                          className="inline-flex min-h-8 items-center gap-1 rounded px-1 text-xs font-medium text-slate-500 hover:text-slate-900 dark:text-slate-400 dark:hover:text-slate-100"
                         >
                           <Copy className="h-3.5 w-3.5" />
                           Same as previous hour
@@ -592,7 +638,7 @@ export const DailyGrid: React.FC<DailyGridProps> = ({
                         <button
                           type="button"
                           onClick={() => clearRow(entry.hourSlot)}
-                          className={`${tapBase} ${tapIdle}`}
+                          className="inline-flex min-h-8 items-center gap-1 rounded px-1 text-xs font-medium text-slate-500 hover:text-slate-900 dark:text-slate-400 dark:hover:text-slate-100"
                         >
                           <RotateCcw className="h-3.5 w-3.5" />
                           Clear
@@ -602,9 +648,9 @@ export const DailyGrid: React.FC<DailyGridProps> = ({
                         <button
                           type="button"
                           onClick={() => goToNext(idx)}
-                          className={`${tapBase} ml-auto border-slate-900 bg-slate-900 text-white dark:border-blue-500 dark:bg-blue-600`}
+                          className="inline-flex min-h-8 items-center gap-1 rounded px-1 text-xs font-medium text-slate-500 hover:text-slate-900 dark:text-slate-400 dark:hover:text-slate-100 ml-auto"
                         >
-                          Next hour
+                          Skip to next hour
                           <ChevronRight className="h-3.5 w-3.5" />
                         </button>
                       )}

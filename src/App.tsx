@@ -13,7 +13,7 @@ import type { AppView } from './types/log';
 import { useRhythmLog } from './hooks/useRhythmLog';
 import { shiftDate } from './utils/date';
 import { computeFocusStreak } from './utils/metrics';
-import { getQuickActivities } from './utils/quickPicks';
+import { getActivityPicks } from './utils/quickPicks';
 import { DailyLogView } from './components/DailyLogView';
 import { AnalyticsView } from './components/AnalyticsView';
 import { SettingsView } from './components/SettingsView';
@@ -73,9 +73,15 @@ export function App() {
     [data.dailyLogs, data.settings.targetFocusHours, todayDate]
   );
 
-  const quickActivities = useMemo(
-    () => getQuickActivities(data.dailyLogs, activeDate),
-    [data.dailyLogs, activeDate]
+  const pickActivities = useMemo(
+    () => (hourSlot: string) =>
+      getActivityPicks(
+        data.dailyLogs,
+        activeDate,
+        hourSlot,
+        data.settings.categories
+      ),
+    [data.dailyLogs, activeDate, data.settings.categories]
   );
 
   const isDarkActive =
@@ -256,7 +262,7 @@ export function App() {
             }
             onAddCategory={addCustomCategory}
             onManageCategories={() => setView('settings')}
-            quickActivities={quickActivities}
+            getActivityPicks={pickActivities}
             household={householdCtl.household}
             currentUid={user?.uid}
             onSetRoutineStatus={(date, routineId, status) =>
