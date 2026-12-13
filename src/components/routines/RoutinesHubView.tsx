@@ -11,7 +11,7 @@ import {
   LogOut,
   Loader2,
 } from 'lucide-react';
-import { useHousehold } from '../../hooks/useHousehold';
+import type { useHousehold } from '../../hooks/useHousehold';
 import { getOrderedMembers } from '../../utils/routinesMetrics';
 import { HouseholdSetupCard } from './HouseholdSetupCard';
 import { TodayCheckInView } from './TodayCheckInView';
@@ -21,11 +21,15 @@ import { HouseholdDashboardView } from './HouseholdDashboardView';
 
 interface RoutinesHubViewProps {
   user: User | null;
+  householdCtl: ReturnType<typeof useHousehold>;
 }
 
 type RoutinesSubTab = 'today' | 'weekly' | 'dashboard' | 'manage';
 
-export const RoutinesHubView: React.FC<RoutinesHubViewProps> = ({ user }) => {
+export const RoutinesHubView: React.FC<RoutinesHubViewProps> = ({
+  user,
+  householdCtl,
+}) => {
   const {
     household,
     loading,
@@ -39,7 +43,7 @@ export const RoutinesHubView: React.FC<RoutinesHubViewProps> = ({ user }) => {
     reorderRoutine,
     moveRoutine,
     deleteRoutine,
-  } = useHousehold(user);
+  } = householdCtl;
 
   const [subTab, setSubTab] = useState<RoutinesSubTab>('today');
   const [copiedCode, setCopiedCode] = useState(false);
@@ -190,6 +194,7 @@ export const RoutinesHubView: React.FC<RoutinesHubViewProps> = ({ user }) => {
         <WeeklyGridView
           household={household}
           members={members}
+          currentUid={user.uid}
           onSetStatus={(date, routineId, status, uid) =>
             void setCheckInStatus(date, routineId, status, uid)
           }

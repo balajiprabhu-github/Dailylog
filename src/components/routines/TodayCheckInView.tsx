@@ -8,9 +8,11 @@ import {
   Sun,
   Sunset,
   Moon,
+  Lock,
 } from 'lucide-react';
 import {
-  normalizeCheckStatus,
+  getRoutineSharing,
+  ROUTINE_SHARING_LABELS,
   ROUTINE_TIME_OF_DAY,
   type HouseholdData,
   type HouseholdMember,
@@ -19,9 +21,12 @@ import {
 } from '../../types/routines';
 import { formatDisplayDate, getLocalDateString, shiftDate } from '../../utils/date';
 import {
+  canSetRoutineStatus,
   computeDayNaCount,
   computeDayPoints,
   getActiveRoutines,
+  isRoutineVisibleTo,
+  resolveRoutineStatus,
 } from '../../utils/routinesMetrics';
 
 interface TodayCheckInViewProps {
@@ -180,15 +185,52 @@ export const TodayCheckInView: React.FC<TodayCheckInViewProps> = ({
                             {routine.title}
                           </p>
                           <p className="text-[11px] text-slate-400 dark:text-slate-500">
-                            {routine.category}
+                            {routine.category} ·{' '}
+                            <span title={ROUTINE_SHARING_LABELS[getRoutineSharing(routine)].hint}>
+                              {ROUTINE_SHARING_LABELS[getRoutineSharing(routine)].label}
+                            </span>
                           </p>
                         </div>
                       </div>
 
                       <div className="flex shrink-0 items-center gap-3">
                         {members.map((m) => {
-                          const status = normalizeCheckStatus(
-                            household.logs[selectedDate]?.[m.uid]?.[routine.id]
+                          if (!isRoutineVisibleTo(routine, currentUid, m.uid)) {
+                            return (
+                              <div
+                                key={m.uid}
+                                className="inline-flex w-24 items-center justify-center gap-1 rounded-xl border border-dashed border-slate-200 p-1.5 text-[11px] text-slate-400 dark:border-slate-700 dark:text-slate-500"
+                                title="Personal routine. Only visible to its owner."
+                              >
+                                <Lock className="h-3 w-3" />
+                                Private
+                              </div>
+                            );
+                          }
+                          const { status, coveredBy } = resolveRoutineStatus(
+                            household,
+                            selectedDate,
+                            routine,
+                            m.uid
+                          );
+                          const coveredName = coveredBy
+                            ? household.members[coveredBy]?.name
+                            : undefined;
+                          if (coveredName && status === null) {
+                            return (
+                              <div
+                                key={m.uid}
+                                className="inline-flex w-24 items-center justify-center rounded-xl border border-slate-200 bg-slate-50 p-1.5 text-[11px] font-medium text-slate-500 dark:border-slate-700 dark:bg-slate-800/80 dark:text-slate-400"
+                                title={`${coveredName} did it`}
+                              >
+                                {coveredName} did it
+                              </div>
+                            );
+                          }
+                          const editable = canSetRoutineStatus(
+                            routine,
+                            currentUid,
+                            m.uid
                           );
                           return (
                             <div
@@ -197,6 +239,7 @@ export const TodayCheckInView: React.FC<TodayCheckInViewProps> = ({
                             >
                               <button
                                 type="button"
+                                disabled={!editable}
                                 onClick={() =>
                                   onSetStatus(
                                     selectedDate,
@@ -207,7 +250,7 @@ export const TodayCheckInView: React.FC<TodayCheckInViewProps> = ({
                                 }
                                 title="Yes (1 pt)"
                                 aria-label={`Mark ${routine.title} done for ${m.name}`}
-                                className={`flex h-7 w-7 items-center justify-center rounded-lg transition active:scale-95 ${
+                                className={`flex h-7 w-7 items-center justify-center rounded-lg transition active:scale-95 disabled:cursor-not-allowed disabled:opacity-40 ${
                                   status === 'done'
                                     ? 'bg-emerald-500 text-white shadow-xs'
                                     : 'text-slate-400 hover:bg-white hover:text-emerald-600 dark:text-slate-500 dark:hover:bg-slate-700 dark:hover:text-emerald-400'
@@ -217,6 +260,7 @@ export const TodayCheckInView: React.FC<TodayCheckInViewProps> = ({
                               </button>
                               <button
                                 type="button"
+                                disabled={!editable}
                                 onClick={() =>
                                   onSetStatus(
                                     selectedDate,
@@ -227,7 +271,7 @@ export const TodayCheckInView: React.FC<TodayCheckInViewProps> = ({
                                 }
                                 title="No (0 pts)"
                                 aria-label={`Mark ${routine.title} missed for ${m.name}`}
-                                className={`flex h-7 w-7 items-center justify-center rounded-lg transition active:scale-95 ${
+                                className={`flex h-7 w-7 items-center justify-center rounded-lg transition active:scale-95 disabled:cursor-not-allowed disabled:opacity-40 ${
                                   status === 'missed'
                                     ? 'bg-rose-500 text-white shadow-xs'
                                     : 'text-slate-400 hover:bg-white hover:text-rose-600 dark:text-slate-500 dark:hover:bg-slate-700 dark:hover:text-rose-400'
@@ -237,6 +281,7 @@ export const TodayCheckInView: React.FC<TodayCheckInViewProps> = ({
                               </button>
                               <button
                                 type="button"
+                                disabled={!editable}
                                 onClick={() =>
                                   onSetStatus(
                                     selectedDate,
@@ -247,7 +292,7 @@ export const TodayCheckInView: React.FC<TodayCheckInViewProps> = ({
                                 }
                                 title="Not Applicable (excluded)"
                                 aria-label={`Mark ${routine.title} N/A for ${m.name}`}
-                                className={`flex h-7 w-7 items-center justify-center rounded-lg transition active:scale-95 ${
+                                className={`flex h-7 w-7 items-center justify-center rounded-lg transition active:scale-95 disabled:cursor-not-allowed disabled:opacity-40 ${
                                   status === 'na'
                                     ? 'bg-slate-600 text-white shadow-xs dark:bg-slate-500'
                                     : 'text-slate-400 hover:bg-white hover:text-slate-700 dark:text-slate-500 dark:hover:bg-slate-700 dark:hover:text-slate-200'

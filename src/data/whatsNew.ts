@@ -3,10 +3,20 @@ export interface ReleaseFeature {
   description: string;
 }
 
-export const WHATS_NEW_VERSION = '2026-12-12';
-export const WHATS_NEW_DATE = 'Dec 12, 2026';
+export const WHATS_NEW_VERSION = '2026-12-13';
+export const WHATS_NEW_DATE = 'Dec 13, 2026';
 
 export const WHATS_NEW_FEATURES: ReleaseFeature[] = [
+  {
+    title: 'Routines in your Daily Log',
+    description:
+      'Tick routines right in Daily Log. It is the same check-in your partner sees, so nothing is tracked twice.',
+  },
+  {
+    title: 'Both, Either, Mine, Personal',
+    description:
+      'Cooking and Parenting are done together (one tick credits both). Dish washing and Declutter go to whoever does them. Personal routines stay private.',
+  },
   {
     title: 'Google Calendar Sync & Planned Column',
     description:

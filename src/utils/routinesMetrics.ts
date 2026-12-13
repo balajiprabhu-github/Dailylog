@@ -1,7 +1,9 @@
 import {
+  getRoutineSharing,
   normalizeCheckStatus,
   type HouseholdData,
   type HouseholdMember,
+  type RoutineCheckStatus,
   type RoutineItem,
 } from '../types/routines';
 import { getLocalDateString, shiftDate } from './date';
@@ -61,6 +63,66 @@ export function getActiveRoutines(routines: RoutineItem[]): RoutineItem[] {
   return [...routines]
     .filter((r) => r.isActive)
     .sort((a, b) => a.sortOrder - b.sortOrder);
+}
+
+/** Personal routines are only visible to their own person. */
+export function isRoutineVisibleTo(
+  routine: RoutineItem,
+  viewerUid: string,
+  targetUid: string
+): boolean {
+  return getRoutineSharing(routine) !== 'personal' || viewerUid === targetUid;
+}
+
+/** Whether `uid` may change this routine's check-in for `targetUid`. */
+export function canSetRoutineStatus(
+  routine: RoutineItem,
+  uid: string,
+  targetUid: string
+): boolean {
+  const sharing = getRoutineSharing(routine);
+  if (sharing === 'personal') return uid === targetUid;
+  if (sharing === 'mine' && routine.ownerUid) return routine.ownerUid === uid;
+  return true;
+}
+
+/** Who a single tick writes to: everyone for "both", otherwise one person. */
+export function getCheckInTargets(
+  household: HouseholdData,
+  routine: RoutineItem,
+  targetUid: string
+): string[] {
+  return getRoutineSharing(routine) === 'both'
+    ? [...household.memberIds]
+    : [targetUid];
+}
+
+export interface ResolvedRoutineStatus {
+  status: RoutineCheckStatus | null;
+  /** For "either" routines: the partner who already did it. */
+  coveredBy?: string;
+}
+
+export function resolveRoutineStatus(
+  household: HouseholdData,
+  date: string,
+  routine: RoutineItem,
+  uid: string
+): ResolvedRoutineStatus {
+  const own = normalizeCheckStatus(household.logs[date]?.[uid]?.[routine.id]);
+  const sharing = getRoutineSharing(routine);
+  if (sharing !== 'both' && sharing !== 'either') return { status: own };
+
+  const doneBy = household.memberIds.find(
+    (id) =>
+      normalizeCheckStatus(household.logs[date]?.[id]?.[routine.id]) === 'done'
+  );
+  if (sharing === 'both') {
+    return { status: own === 'done' || doneBy ? 'done' : own };
+  }
+  if (own === 'done') return { status: 'done' };
+  if (doneBy && doneBy !== uid) return { status: own, coveredBy: doneBy };
+  return { status: own };
 }
 
 export function computeDayPoints(

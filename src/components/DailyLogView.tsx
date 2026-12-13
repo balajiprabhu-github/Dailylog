@@ -24,6 +24,8 @@ import { computeDailyMetrics } from '../utils/metrics';
 import { DailyGrid } from './DailyGrid';
 import { HorizontalBarChart } from './HorizontalBarChart';
 import { Scorecard } from './Scorecard';
+import { DailyRoutineStrip } from './routines/DailyRoutineStrip';
+import type { HouseholdData, RoutineCheckStatus } from '../types/routines';
 
 interface DailyLogViewProps {
   activeDate: string;
@@ -44,6 +46,13 @@ interface DailyLogViewProps {
   calendarSyncNotice?: { type: 'success' | 'error'; message: string } | null;
   onSyncCalendar?: () => void;
   onDismissCalendarNotice?: () => void;
+  household?: HouseholdData | null;
+  currentUid?: string;
+  onSetRoutineStatus?: (
+    date: string,
+    routineId: string,
+    status: RoutineCheckStatus
+  ) => void;
 }
 
 export const DailyLogView: React.FC<DailyLogViewProps> = ({
@@ -65,6 +74,9 @@ export const DailyLogView: React.FC<DailyLogViewProps> = ({
   calendarSyncNotice = null,
   onSyncCalendar,
   onDismissCalendarNotice,
+  household,
+  currentUid,
+  onSetRoutineStatus,
 }) => {
   const isToday = activeDate === todayDate;
   const totalSlots = log.entries.length;
@@ -219,6 +231,15 @@ export const DailyLogView: React.FC<DailyLogViewProps> = ({
             <span>{yesterdaysAdjustment}</span>
           </div>
         </div>
+      )}
+
+      {household && currentUid && onSetRoutineStatus && (
+        <DailyRoutineStrip
+          household={household}
+          currentUid={currentUid}
+          date={activeDate}
+          onSetStatus={onSetRoutineStatus}
+        />
       )}
 
       {/* Live Summary Scorecard */}

@@ -22,8 +22,13 @@ import {
   type RoutineCategory,
   type RoutineCheckStatus,
   type RoutineItem,
+  type RoutineSharing,
   type RoutineTimeOfDay,
 } from '../types/routines';
+import {
+  canSetRoutineStatus,
+  getCheckInTargets,
+} from '../utils/routinesMetrics';
 
 const HOUSEHOLD_CACHE_PREFIX = 'dailypal_household_v1_';
 
@@ -224,27 +229,27 @@ export function useHousehold(user: User | null) {
     ) => {
       if (!db || !user || !household) return;
       const uid = targetUid ?? user.uid;
+      const routine = household.routines.find((r) => r.id === routineId);
+      if (!routine || !canSetRoutineStatus(routine, user.uid, uid)) return;
+
       const currentStatus = normalizeCheckStatus(
         household.logs[date]?.[uid]?.[routineId]
       );
       const nextVal: RoutineCheckStatus | null =
         currentStatus === desiredStatus ? null : desiredStatus;
+      // "Both" routines are one tick for everyone; others write one person.
+      const targets = getCheckInTargets(household, routine, uid);
 
       // Optimistic UI update (<10ms)
       setHousehold((prev) => {
         if (!prev) return prev;
+        const dayLog = { ...(prev.logs[date] ?? {}) };
+        for (const t of targets) {
+          dayLog[t] = { ...(dayLog[t] ?? {}), [routineId]: nextVal };
+        }
         const next: HouseholdData = {
           ...prev,
-          logs: {
-            ...prev.logs,
-            [date]: {
-              ...(prev.logs[date] ?? {}),
-              [uid]: {
-                ...(prev.logs[date]?.[uid] ?? {}),
-                [routineId]: nextVal,
-              },
-            },
-          },
+          logs: { ...prev.logs, [date]: dayLog },
         };
         saveCachedHousehold(user.uid, next);
         return next;
@@ -252,18 +257,14 @@ export function useHousehold(user: User | null) {
 
       try {
         const ref = doc(db, 'households', household.id);
+        const dayWrite: Record<string, Record<string, RoutineCheckStatus | null>> =
+          {};
+        for (const t of targets) {
+          dayWrite[t] = { [routineId]: nextVal };
+        }
         await setDoc(
           ref,
-          {
-            logs: {
-              [date]: {
-                [uid]: {
-                  [routineId]: nextVal,
-                },
-              },
-            },
-            updatedAt: serverTimestamp(),
-          },
+          { logs: { [date]: dayWrite }, updatedAt: serverTimestamp() },
           { merge: true }
         );
       } catch (err) {
@@ -302,6 +303,7 @@ export function useHousehold(user: User | null) {
       icon: string;
       timeOfDay: RoutineTimeOfDay;
       category: RoutineCategory;
+      sharing?: RoutineSharing;
     }) => {
       if (!household) return;
       const trimmed = input.title.trim();
@@ -311,6 +313,7 @@ export function useHousehold(user: User | null) {
       const item: RoutineItem = {
         id: `routine_${Date.now()}`,
         title: trimmed,
+        sharing: input.sharing ?? 'mine',
         icon: input.icon.trim() || '✅',
         timeOfDay: input.timeOfDay,
         category: input.category,

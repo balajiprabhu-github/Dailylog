@@ -12,10 +12,14 @@ import {
   GripVertical,
 } from 'lucide-react';
 import {
+  getRoutineSharing,
   ROUTINE_CATEGORIES,
+  ROUTINE_SHARING,
+  ROUTINE_SHARING_LABELS,
   ROUTINE_TIME_OF_DAY,
   type RoutineCategory,
   type RoutineItem,
+  type RoutineSharing,
   type RoutineTimeOfDay,
 } from '../../types/routines';
 
@@ -26,6 +30,7 @@ interface RoutineManagerViewProps {
     icon: string;
     timeOfDay: RoutineTimeOfDay;
     category: RoutineCategory;
+    sharing: RoutineSharing;
   }) => Promise<void>;
   onUpdate: (id: string, patch: Partial<RoutineItem>) => Promise<void>;
   onReorder: (id: string, direction: 'up' | 'down') => Promise<void>;
@@ -45,6 +50,7 @@ export const RoutineManagerView: React.FC<RoutineManagerViewProps> = ({
   const [icon, setIcon] = useState('✅');
   const [timeOfDay, setTimeOfDay] = useState<RoutineTimeOfDay>('Morning');
   const [category, setCategory] = useState<RoutineCategory>('Household');
+  const [sharing, setSharing] = useState<RoutineSharing>('mine');
 
   const [editingId, setEditingId] = useState<string | null>(null);
   const [editTitle, setEditTitle] = useState('');
@@ -57,7 +63,7 @@ export const RoutineManagerView: React.FC<RoutineManagerViewProps> = ({
   const handleAdd = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!title.trim()) return;
-    await onAdd({ title, icon, timeOfDay, category });
+    await onAdd({ title, icon, timeOfDay, category, sharing });
     setTitle('');
     setIcon('✅');
   };
@@ -118,6 +124,19 @@ export const RoutineManagerView: React.FC<RoutineManagerViewProps> = ({
           {ROUTINE_CATEGORIES.map((c) => (
             <option key={c} value={c}>
               {c}
+            </option>
+          ))}
+        </select>
+        <select
+          value={sharing}
+          onChange={(e) => setSharing(e.target.value as RoutineSharing)}
+          title={ROUTINE_SHARING_LABELS[sharing].hint}
+          aria-label="Sharing"
+          className="rounded-lg border border-slate-200 bg-slate-50 px-2.5 py-2 text-xs text-slate-700 focus:border-blue-400 focus:outline-none dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200 sm:col-span-12"
+        >
+          {ROUTINE_SHARING.map((v) => (
+            <option key={v} value={v}>
+              {ROUTINE_SHARING_LABELS[v].label}: {ROUTINE_SHARING_LABELS[v].hint}
             </option>
           ))}
         </select>
@@ -220,6 +239,23 @@ export const RoutineManagerView: React.FC<RoutineManagerViewProps> = ({
                           {r.timeOfDay} · {r.category}
                           {!r.isActive ? ' · Paused' : ''}
                         </p>
+                        <select
+                          value={getRoutineSharing(r)}
+                          onChange={(e) =>
+                            void onUpdate(r.id, {
+                              sharing: e.target.value as RoutineSharing,
+                            })
+                          }
+                          aria-label={`Sharing for ${r.title}`}
+                          title={ROUTINE_SHARING_LABELS[getRoutineSharing(r)].hint}
+                          className="mt-1 rounded-md border border-slate-200 bg-slate-50 px-1.5 py-0.5 text-[11px] text-slate-600 focus:border-blue-400 focus:outline-none dark:border-slate-700 dark:bg-slate-800 dark:text-slate-300"
+                        >
+                          {ROUTINE_SHARING.map((v) => (
+                            <option key={v} value={v}>
+                              {ROUTINE_SHARING_LABELS[v].label}
+                            </option>
+                          ))}
+                        </select>
                       </div>
                     </>
                   )}

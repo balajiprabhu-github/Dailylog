@@ -1,7 +1,6 @@
 import React, { useState } from 'react';
 import { Check, X, Minus, ChevronLeft, ChevronRight } from 'lucide-react';
 import {
-  normalizeCheckStatus,
   type HouseholdData,
   type HouseholdMember,
   type RoutineCheckStatus,
@@ -10,6 +9,9 @@ import { getLocalDateString, shiftDate } from '../../utils/date';
 import {
   computeWeeklySummary,
   getMondayOfWeek,
+  canSetRoutineStatus,
+  isRoutineVisibleTo,
+  resolveRoutineStatus,
 } from '../../utils/routinesMetrics';
 
 interface WeeklyGridViewProps {
@@ -21,6 +23,7 @@ interface WeeklyGridViewProps {
     status: RoutineCheckStatus | null,
     targetUid?: string
   ) => void;
+  currentUid: string;
 }
 
 const NEXT_CYCLE: Record<string, RoutineCheckStatus | null> = {
@@ -33,6 +36,7 @@ const NEXT_CYCLE: Record<string, RoutineCheckStatus | null> = {
 export const WeeklyGridView: React.FC<WeeklyGridViewProps> = ({
   household,
   members,
+  currentUid,
   onSetStatus,
 }) => {
   const currentMonday = getMondayOfWeek(getLocalDateString());
@@ -180,8 +184,33 @@ export const WeeklyGridView: React.FC<WeeklyGridViewProps> = ({
 
                     {summary.weekDays.map((day) =>
                       members.map((m, idx) => {
-                        const status = normalizeCheckStatus(
-                          household.logs[day.date]?.[m.uid]?.[row.routine.id]
+                        if (
+                          !isRoutineVisibleTo(row.routine, currentUid, m.uid)
+                        ) {
+                          return (
+                            <td
+                              key={`${day.date}-${m.uid}-${row.routine.id}`}
+                              className={`px-1 py-1.5 text-center text-[10px] text-slate-300 dark:text-slate-600 ${
+                                idx === members.length - 1
+                                  ? 'border-r border-slate-200 dark:border-slate-800'
+                                  : ''
+                              }`}
+                              title="Personal routine, private"
+                            >
+                              ·
+                            </td>
+                          );
+                        }
+                        const { status } = resolveRoutineStatus(
+                          household,
+                          day.date,
+                          row.routine,
+                          m.uid
+                        );
+                        const editable = canSetRoutineStatus(
+                          row.routine,
+                          currentUid,
+                          m.uid
                         );
                         const nextStatus = NEXT_CYCLE[status ?? 'unset'];
                         return (
@@ -195,6 +224,7 @@ export const WeeklyGridView: React.FC<WeeklyGridViewProps> = ({
                           >
                             <button
                               type="button"
+                              disabled={!editable}
                               onClick={() =>
                                 onSetStatus(
                                   day.date,
@@ -203,7 +233,7 @@ export const WeeklyGridView: React.FC<WeeklyGridViewProps> = ({
                                   m.uid
                                 )
                               }
-                              className={`mx-auto flex h-6 w-6 items-center justify-center rounded-md border transition ${
+                              className={`mx-auto flex h-6 w-6 items-center justify-center rounded-md border transition disabled:cursor-not-allowed disabled:opacity-60 ${
                                 status === 'done'
                                   ? 'border-emerald-500 bg-emerald-500 text-white'
                                   : status === 'missed'

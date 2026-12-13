@@ -24,6 +24,7 @@ import { SignInScreen } from './components/SignInScreen';
 import { BrandLogo } from './components/BrandLogo';
 import { WhatsNewBanner } from './components/WhatsNewBanner';
 import { RoutinesHubView } from './components/routines/RoutinesHubView';
+import { useHousehold } from './hooks/useHousehold';
 
 export function App() {
   const {
@@ -59,6 +60,7 @@ export function App() {
     clearAllData,
   } = useRhythmLog();
 
+  const householdCtl = useHousehold(user);
   const [view, setView] = useState<AppView>('daily');
   const [settingsOpen, setSettingsOpen] = useState(false);
 
@@ -276,11 +278,16 @@ export function App() {
             calendarSyncNotice={calendarSyncNotice}
             onSyncCalendar={() => syncGoogleCalendar(activeDate)}
             onDismissCalendarNotice={dismissCalendarNotice}
+            household={householdCtl.household}
+            currentUid={user?.uid}
+            onSetRoutineStatus={(date, routineId, status) =>
+              void householdCtl.setCheckInStatus(date, routineId, status)
+            }
             />
           </>
         )}
 
-        {view === 'routines' && <RoutinesHubView user={user} />}
+        {view === 'routines' && <RoutinesHubView user={user} householdCtl={householdCtl} />}
 
         {view === 'history' && (
           <HistoryView
