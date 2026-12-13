@@ -8,14 +8,14 @@ export const WHATS_NEW_DATE = 'Dec 13, 2026';
 
 export const WHATS_NEW_FEATURES: ReleaseFeature[] = [
   {
-    title: 'Routines in your Daily Log',
+    title: 'Three tabs: Log, Analytics, Settings',
     description:
-      'Tick routines right in Daily Log. It is the same check-in your partner sees, so nothing is tracked twice.',
+      'Routines now live on the Log. History, monthly and routine stats are in Analytics. Calendar sync, routines and household setup are in Settings.',
   },
   {
-    title: 'Both, Either, Mine, Personal',
+    title: 'Shared and private routines',
     description:
-      'Cooking and Parenting are done together (one tick credits both). Dish washing and Declutter go to whoever does them. Personal routines stay private.',
+      'Shared routines show who covered them today (Balaji covered, Keerthi covered, or Both). Private routines are only visible to you.',
   },
   {
     title: 'Google Calendar Sync & Planned Column',

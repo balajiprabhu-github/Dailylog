@@ -1,7 +1,6 @@
 import { useMemo, useState } from 'react';
 import {
   Clock,
-  History,
   BarChart3,
   Settings,
   Sparkles,
@@ -9,21 +8,19 @@ import {
   Sun,
   Moon,
   Loader2,
-  Users,
 } from 'lucide-react';
 import type { AppView } from './types/log';
 import { useRhythmLog } from './hooks/useRhythmLog';
 import { shiftDate } from './utils/date';
 import { computeFocusStreak } from './utils/metrics';
 import { DailyLogView } from './components/DailyLogView';
-import { HistoryView } from './components/HistoryView';
-import { MonthlyView } from './components/MonthlyView';
+import { AnalyticsView } from './components/AnalyticsView';
+import { SettingsView } from './components/SettingsView';
 import { SettingsModal } from './components/SettingsModal';
 import { AccountMenu } from './components/AccountMenu';
 import { SignInScreen } from './components/SignInScreen';
 import { BrandLogo } from './components/BrandLogo';
 import { WhatsNewBanner } from './components/WhatsNewBanner';
-import { RoutinesHubView } from './components/routines/RoutinesHubView';
 import { useHousehold } from './hooks/useHousehold';
 
 export function App() {
@@ -61,8 +58,7 @@ export function App() {
   } = useRhythmLog();
 
   const householdCtl = useHousehold(user);
-  const [view, setView] = useState<AppView>('daily');
-  const [settingsOpen, setSettingsOpen] = useState(false);
+  const [view, setView] = useState<AppView>('log');
 
   const activeLog = getLogForDate(activeDate);
   const yesterdayDate = shiftDate(todayDate, -1);
@@ -117,24 +113,18 @@ export function App() {
     shortLabel: string;
     icon: typeof Clock;
   }[] = [
-    { id: 'daily', label: 'Daily Log', shortLabel: 'Daily', icon: Clock },
+    { id: 'log', label: 'Log', shortLabel: 'Log', icon: Clock },
     {
-      id: 'routines',
-      label: 'Partner Routines',
-      shortLabel: 'Routines',
-      icon: Users,
-    },
-    {
-      id: 'history',
-      label: 'History Archive',
-      shortLabel: 'History',
-      icon: History,
-    },
-    {
-      id: 'monthly',
-      label: 'Monthly Analysis',
-      shortLabel: 'Monthly',
+      id: 'analytics',
+      label: 'Analytics',
+      shortLabel: 'Analytics',
       icon: BarChart3,
+    },
+    {
+      id: 'settings',
+      label: 'Settings',
+      shortLabel: 'Settings',
+      icon: Settings,
     },
   ];
 
@@ -205,15 +195,6 @@ export function App() {
                 <Moon className="h-4 w-4 text-slate-600" />
               )}
             </button>
-            <button
-              type="button"
-              onClick={() => setSettingsOpen(true)}
-              className="inline-flex items-center gap-1.5 rounded-lg border border-slate-200 bg-white px-3 py-1.5 text-xs font-medium text-slate-700 transition hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200 dark:hover:bg-slate-700"
-              title="Settings"
-            >
-              <Settings className="h-3.5 w-3.5 text-slate-500 dark:text-slate-400" />
-              <span className="hidden sm:inline">Settings</span>
-            </button>
           </div>
         </div>
       </header>
@@ -248,7 +229,7 @@ export function App() {
           </div>
         )}
 
-        {view === 'daily' && (
+        {view === 'log' && (
           <>
             <WhatsNewBanner />
             <DailyLogView
@@ -272,12 +253,7 @@ export function App() {
               updateRetrospection(activeDate, patch)
             }
             onAddCategory={addCustomCategory}
-            onManageCategories={() => setSettingsOpen(true)}
-            isCalendarSyncEnabled={isFirebaseConfigured}
-            calendarSyncing={calendarSyncing}
-            calendarSyncNotice={calendarSyncNotice}
-            onSyncCalendar={() => syncGoogleCalendar(activeDate)}
-            onDismissCalendarNotice={dismissCalendarNotice}
+            onManageCategories={() => setView('settings')}
             household={householdCtl.household}
             currentUid={user?.uid}
             onSetRoutineStatus={(date, routineId, status) =>
@@ -287,22 +263,46 @@ export function App() {
           </>
         )}
 
-        {view === 'routines' && <RoutinesHubView user={user} householdCtl={householdCtl} />}
-
-        {view === 'history' && (
-          <HistoryView
+        {view === 'analytics' && (
+          <AnalyticsView
             data={data}
+            user={user}
+            householdCtl={householdCtl}
             onJumpToDate={(date) => {
               setActiveDate(date);
-              setView('daily');
+              setView('log');
             }}
             onImportData={importData}
             onLoadSample={loadSample}
           />
         )}
 
-        {view === 'monthly' && (
-          <MonthlyView data={data} onLoadSample={loadSample} />
+        {view === 'settings' && (
+          <SettingsView
+            user={user}
+            householdCtl={householdCtl}
+            activeDate={activeDate}
+            isCalendarSyncEnabled={isFirebaseConfigured && Boolean(user)}
+            calendarSyncing={calendarSyncing}
+            calendarSyncNotice={calendarSyncNotice}
+            onSyncCalendar={() => syncGoogleCalendar(activeDate)}
+            onDismissCalendarNotice={dismissCalendarNotice}
+            preferences={
+              <SettingsModal
+                open
+                inline
+                settings={data.settings}
+                onClose={() => setView('log')}
+                onUpdateSettings={updateSettings}
+                onAddCategory={addCustomCategory}
+                onRenameCategory={renameCategory}
+                onUpdateCategoryColor={updateCategoryColor}
+                onRemoveCategory={removeCustomCategory}
+                onLoadSample={loadSample}
+                onClearAll={clearAllData}
+              />
+            }
+          />
         )}
       </main>
 
@@ -311,7 +311,7 @@ export function App() {
         aria-label="Mobile navigation"
         className="fixed inset-x-0 bottom-0 z-30 border-t border-slate-200 bg-white/95 pb-[env(safe-area-inset-bottom)] backdrop-blur-md dark:border-slate-800 dark:bg-slate-900/95 md:hidden"
       >
-        <div className="grid grid-cols-4">
+        <div className="grid grid-cols-3">
           {navItems.map((item) => {
             const Icon = item.icon;
             const active = view === item.id;
@@ -339,19 +339,6 @@ export function App() {
           })}
         </div>
       </nav>
-
-      <SettingsModal
-        open={settingsOpen}
-        settings={data.settings}
-        onClose={() => setSettingsOpen(false)}
-        onUpdateSettings={updateSettings}
-        onAddCategory={addCustomCategory}
-        onRenameCategory={renameCategory}
-        onUpdateCategoryColor={updateCategoryColor}
-        onRemoveCategory={removeCustomCategory}
-        onLoadSample={loadSample}
-        onClearAll={clearAllData}
-      />
     </div>
   );
 }

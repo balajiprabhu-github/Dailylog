@@ -1,9 +1,8 @@
 import {
-  getRoutineSharing,
+  getRoutineVisibility,
   normalizeCheckStatus,
   type HouseholdData,
   type HouseholdMember,
-  type RoutineCheckStatus,
   type RoutineItem,
 } from '../types/routines';
 import { getLocalDateString, shiftDate } from './date';
@@ -65,64 +64,80 @@ export function getActiveRoutines(routines: RoutineItem[]): RoutineItem[] {
     .sort((a, b) => a.sortOrder - b.sortOrder);
 }
 
-/** Personal routines are only visible to their own person. */
+/** Whether `viewerUid` can see `targetUid`'s check-ins for this routine. */
 export function isRoutineVisibleTo(
   routine: RoutineItem,
   viewerUid: string,
   targetUid: string
 ): boolean {
-  return getRoutineSharing(routine) !== 'personal' || viewerUid === targetUid;
+  if (getRoutineVisibility(routine) === 'shared') {
+    return isRoutineListedFor(routine, viewerUid);
+  }
+  return viewerUid === targetUid && isRoutineListedFor(routine, viewerUid);
 }
 
-/** Whether `uid` may change this routine's check-in for `targetUid`. */
-export function canSetRoutineStatus(
-  routine: RoutineItem,
-  uid: string,
-  targetUid: string
-): boolean {
-  const sharing = getRoutineSharing(routine);
-  if (sharing === 'personal') return uid === targetUid;
-  if (sharing === 'mine' && routine.ownerUid) return routine.ownerUid === uid;
-  return true;
+/** Whether a routine shows up at all for this person. */
+export function isRoutineListedFor(routine: RoutineItem, uid: string): boolean {
+  if (getRoutineVisibility(routine) === 'shared') return true;
+  return !routine.ownerUid || routine.ownerUid === uid;
 }
 
-/** Who a single tick writes to: everyone for "both", otherwise one person. */
-export function getCheckInTargets(
+/**
+ * The household as one member is allowed to see it: other people's private
+ * routines and their private check-ins are removed. Use it for every
+ * partner-facing view and stat.
+ */
+export function householdViewFor(
   household: HouseholdData,
-  routine: RoutineItem,
-  targetUid: string
-): string[] {
-  return getRoutineSharing(routine) === 'both'
-    ? [...household.memberIds]
-    : [targetUid];
+  viewerUid: string
+): HouseholdData {
+  const routines = household.routines.filter((r) =>
+    isRoutineListedFor(r, viewerUid)
+  );
+  const privateIds = new Set(
+    routines
+      .filter((r) => getRoutineVisibility(r) === 'private')
+      .map((r) => r.id)
+  );
+  const logs: HouseholdData['logs'] = {};
+  for (const [date, byUid] of Object.entries(household.logs)) {
+    logs[date] = {};
+    for (const [uid, checks] of Object.entries(byUid ?? {})) {
+      if (uid === viewerUid) {
+        logs[date][uid] = checks;
+        continue;
+      }
+      logs[date][uid] = Object.fromEntries(
+        Object.entries(checks ?? {}).filter(([rid]) => !privateIds.has(rid))
+      );
+    }
+  }
+  return { ...household, routines, logs };
 }
 
-export interface ResolvedRoutineStatus {
-  status: RoutineCheckStatus | null;
-  /** For "either" routines: the partner who already did it. */
-  coveredBy?: string;
+export interface SharedCoverage {
+  /** Members who ticked it done, in household order. */
+  doneBy: string[];
+  /** "Both", "<Name> covered", or null when nobody has done it yet. */
+  label: string | null;
 }
 
-export function resolveRoutineStatus(
+/** Who covered a shared routine on a day. */
+export function getSharedCoverage(
   household: HouseholdData,
   date: string,
-  routine: RoutineItem,
-  uid: string
-): ResolvedRoutineStatus {
-  const own = normalizeCheckStatus(household.logs[date]?.[uid]?.[routine.id]);
-  const sharing = getRoutineSharing(routine);
-  if (sharing !== 'both' && sharing !== 'either') return { status: own };
-
-  const doneBy = household.memberIds.find(
-    (id) =>
-      normalizeCheckStatus(household.logs[date]?.[id]?.[routine.id]) === 'done'
+  routine: RoutineItem
+): SharedCoverage {
+  const doneBy = household.memberIds.filter(
+    (uid) =>
+      normalizeCheckStatus(household.logs[date]?.[uid]?.[routine.id]) === 'done'
   );
-  if (sharing === 'both') {
-    return { status: own === 'done' || doneBy ? 'done' : own };
+  if (doneBy.length === 0) return { doneBy, label: null };
+  if (doneBy.length > 1 && doneBy.length === household.memberIds.length) {
+    return { doneBy, label: 'Both' };
   }
-  if (own === 'done') return { status: 'done' };
-  if (doneBy && doneBy !== uid) return { status: own, coveredBy: doneBy };
-  return { status: own };
+  const names = doneBy.map((uid) => household.members[uid]?.name ?? 'Someone');
+  return { doneBy, label: `${names.join(' & ')} covered` };
 }
 
 export function computeDayPoints(

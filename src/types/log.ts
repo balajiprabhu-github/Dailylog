@@ -43,7 +43,7 @@ export interface RhythmLogData {
   dailyLogs: Record<string, DailyLog>; // keyed by YYYY-MM-DD
 }
 
-export type AppView = 'daily' | 'routines' | 'history' | 'monthly';
+export type AppView = 'log' | 'analytics' | 'settings';
 
 export const DEFAULT_CATEGORIES: string[] = [
   'Deep Work',

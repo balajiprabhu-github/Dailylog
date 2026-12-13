@@ -17,6 +17,8 @@ import { formatHour12 } from '../utils/date';
 
 interface SettingsModalProps {
   open: boolean;
+  /** Render as a page section instead of a modal dialog. */
+  inline?: boolean;
   settings: AppSettings;
   onClose: () => void;
   onUpdateSettings: (patch: Partial<AppSettings>) => void;
@@ -32,6 +34,7 @@ const COLOR_KEYS = Object.keys(COLOR_PRESETS);
 
 export const SettingsModal: React.FC<SettingsModalProps> = ({
   open,
+  inline = false,
   settings,
   onClose,
   onUpdateSettings,
@@ -103,25 +106,33 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
     { id: 'dark', label: 'Dark', icon: Moon },
   ];
 
-  return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/50 p-4 backdrop-blur-xs">
-      <div className="max-h-[90vh] w-full max-w-lg overflow-y-auto rounded-2xl border border-slate-200 bg-white p-6 shadow-xl dark:border-slate-800 dark:bg-slate-900">
+  const panel = (
+      <div
+        className={
+          inline
+            ? 'w-full rounded-xl border border-slate-200 bg-white p-5 shadow-xs dark:border-slate-800 dark:bg-slate-900'
+            : 'max-h-[90vh] w-full max-w-lg overflow-y-auto rounded-2xl border border-slate-200 bg-white p-6 shadow-xl dark:border-slate-800 dark:bg-slate-900'
+        }
+      >
         <div className="flex items-center justify-between border-b border-slate-100 pb-3 dark:border-slate-800">
           <div>
             <h2 className="text-base font-bold text-slate-900 dark:text-slate-100">
-              Daily Pal Settings
+              Preferences
             </h2>
             <p className="text-xs text-slate-500 dark:text-slate-400">
               Customize appearance, waking window, focus benchmark, and tags.
             </p>
           </div>
+          {!inline && (
           <button
             type="button"
             onClick={onClose}
+            aria-label="Close settings"
             className="rounded-lg p-1.5 text-slate-400 hover:bg-slate-100 hover:text-slate-700 dark:hover:bg-slate-800 dark:hover:text-slate-200"
           >
             <X className="h-4 w-4" />
           </button>
+          )}
         </div>
 
         <div className="mt-5 space-y-5">
@@ -459,6 +470,13 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
           </div>
         </div>
       </div>
+  );
+
+  if (inline) return panel;
+
+  return (
+    <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/50 p-4 backdrop-blur-xs">
+      {panel}
     </div>
   );
 };

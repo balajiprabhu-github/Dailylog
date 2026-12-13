@@ -34,7 +34,7 @@ export const HouseholdSetupCard: React.FC<HouseholdSetupCardProps> = ({
           <Users className="h-6 w-6" />
         </div>
         <h2 className="mt-3 text-lg font-bold text-slate-900 dark:text-slate-100">
-          Collaborative Partner Routines
+          Share routines with your partner
         </h2>
         <p className="mt-1 text-xs text-slate-500 dark:text-slate-400">
           Track shared household &amp; personal habits together in real time.

@@ -1,4 +1,5 @@
 import React, { useState } from 'react';
+import { isRoutineListedFor } from '../../utils/routinesMetrics';
 import {
   Plus,
   ArrowUp,
@@ -12,25 +13,29 @@ import {
   GripVertical,
 } from 'lucide-react';
 import {
-  getRoutineSharing,
+  getRoutineVisibility,
   ROUTINE_CATEGORIES,
-  ROUTINE_SHARING,
-  ROUTINE_SHARING_LABELS,
   ROUTINE_TIME_OF_DAY,
   type RoutineCategory,
   type RoutineItem,
-  type RoutineSharing,
+  type RoutineVisibility,
   type RoutineTimeOfDay,
 } from '../../types/routines';
 
+const VISIBILITY_LABELS: Record<RoutineVisibility, string> = {
+  shared: 'Shared: both of you see it and tick it',
+  private: 'Private: only you see it',
+};
+
 interface RoutineManagerViewProps {
   routines: RoutineItem[];
+  currentUid: string;
   onAdd: (input: {
     title: string;
     icon: string;
     timeOfDay: RoutineTimeOfDay;
     category: RoutineCategory;
-    sharing: RoutineSharing;
+    visibility: RoutineVisibility;
   }) => Promise<void>;
   onUpdate: (id: string, patch: Partial<RoutineItem>) => Promise<void>;
   onReorder: (id: string, direction: 'up' | 'down') => Promise<void>;
@@ -40,6 +45,7 @@ interface RoutineManagerViewProps {
 
 export const RoutineManagerView: React.FC<RoutineManagerViewProps> = ({
   routines,
+  currentUid,
   onAdd,
   onUpdate,
   onReorder,
@@ -50,7 +56,7 @@ export const RoutineManagerView: React.FC<RoutineManagerViewProps> = ({
   const [icon, setIcon] = useState('✅');
   const [timeOfDay, setTimeOfDay] = useState<RoutineTimeOfDay>('Morning');
   const [category, setCategory] = useState<RoutineCategory>('Household');
-  const [sharing, setSharing] = useState<RoutineSharing>('mine');
+  const [visibility, setVisibility] = useState<RoutineVisibility>('shared');
 
   const [editingId, setEditingId] = useState<string | null>(null);
   const [editTitle, setEditTitle] = useState('');
@@ -58,12 +64,14 @@ export const RoutineManagerView: React.FC<RoutineManagerViewProps> = ({
   const [draggedId, setDraggedId] = useState<string | null>(null);
   const [dragOverId, setDragOverId] = useState<string | null>(null);
 
-  const sorted = [...routines].sort((a, b) => a.sortOrder - b.sortOrder);
+  const sorted = [...routines]
+    .filter((r) => isRoutineListedFor(r, currentUid))
+    .sort((a, b) => a.sortOrder - b.sortOrder);
 
   const handleAdd = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!title.trim()) return;
-    await onAdd({ title, icon, timeOfDay, category, sharing });
+    await onAdd({ title, icon, timeOfDay, category, visibility });
     setTitle('');
     setIcon('✅');
   };
@@ -128,15 +136,14 @@ export const RoutineManagerView: React.FC<RoutineManagerViewProps> = ({
           ))}
         </select>
         <select
-          value={sharing}
-          onChange={(e) => setSharing(e.target.value as RoutineSharing)}
-          title={ROUTINE_SHARING_LABELS[sharing].hint}
-          aria-label="Sharing"
+          value={visibility}
+          onChange={(e) => setVisibility(e.target.value as RoutineVisibility)}
+          aria-label="Visibility"
           className="rounded-lg border border-slate-200 bg-slate-50 px-2.5 py-2 text-xs text-slate-700 focus:border-blue-400 focus:outline-none dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200 sm:col-span-12"
         >
-          {ROUTINE_SHARING.map((v) => (
+          {(['shared', 'private'] as RoutineVisibility[]).map((v) => (
             <option key={v} value={v}>
-              {ROUTINE_SHARING_LABELS[v].label}: {ROUTINE_SHARING_LABELS[v].hint}
+              {VISIBILITY_LABELS[v]}
             </option>
           ))}
         </select>
@@ -240,21 +247,17 @@ export const RoutineManagerView: React.FC<RoutineManagerViewProps> = ({
                           {!r.isActive ? ' · Paused' : ''}
                         </p>
                         <select
-                          value={getRoutineSharing(r)}
+                          value={getRoutineVisibility(r)}
                           onChange={(e) =>
                             void onUpdate(r.id, {
-                              sharing: e.target.value as RoutineSharing,
+                              visibility: e.target.value as RoutineVisibility,
                             })
                           }
-                          aria-label={`Sharing for ${r.title}`}
-                          title={ROUTINE_SHARING_LABELS[getRoutineSharing(r)].hint}
+                          aria-label={`Visibility for ${r.title}`}
                           className="mt-1 rounded-md border border-slate-200 bg-slate-50 px-1.5 py-0.5 text-[11px] text-slate-600 focus:border-blue-400 focus:outline-none dark:border-slate-700 dark:bg-slate-800 dark:text-slate-300"
                         >
-                          {ROUTINE_SHARING.map((v) => (
-                            <option key={v} value={v}>
-                              {ROUTINE_SHARING_LABELS[v].label}
-                            </option>
-                          ))}
+                          <option value="shared">Shared</option>
+                          <option value="private">Private</option>
                         </select>
                       </div>
                     </>

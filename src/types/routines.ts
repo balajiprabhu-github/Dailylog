@@ -8,18 +8,19 @@ export type RoutineCategory =
   | 'Personal';
 
 /**
- * How a routine is shared inside a household.
- * - both: done together; one tick by either person credits both.
- * - either: one person does it; the other is covered. Credit goes to who did it.
- * - mine: one person's own job, visible to the partner (planning aid).
- * - personal: private habit; never shown to the partner.
+ * Who can see a routine.
+ * - shared: both partners see it and each ticks it when they do it. The day
+ *   shows who covered it ("Balaji covered", "Keerthi covered" or "Both").
+ * - private: only visible to its owner. A private routine with no owner
+ *   (from before visibility existed) is private to each person separately.
  */
-export type RoutineSharing = 'both' | 'either' | 'mine' | 'personal';
+export type RoutineVisibility = 'private' | 'shared';
 
 export interface RoutineItem {
   id: string;
   title: string;
-  sharing?: RoutineSharing;
+  visibility?: RoutineVisibility;
+  /** Set on private routines created for one person. */
   ownerUid?: string;
   icon: string;
   timeOfDay: RoutineTimeOfDay;
@@ -68,51 +69,38 @@ export interface HouseholdData {
   logs: HouseholdLogs;
 }
 
-export const ROUTINE_SHARING: RoutineSharing[] = [
-  'both',
-  'either',
-  'mine',
-  'personal',
-];
+/** Starter routines that are household chores, matched by title. */
+const SHARED_TITLES = new Set([
+  'cooking',
+  'parenting',
+  'dish washing',
+  'declutter',
+  'laundry',
+]);
 
-export const ROUTINE_SHARING_LABELS: Record<
-  RoutineSharing,
-  { label: string; hint: string }
-> = {
-  both: { label: 'Both', hint: 'Done together. One tick credits both.' },
-  either: {
-    label: 'Either',
-    hint: 'Whoever does it. The other is covered.',
-  },
-  mine: { label: 'Mine', hint: 'One person’s job. Partner can see it.' },
-  personal: { label: 'Personal', hint: 'Private. Partner never sees it.' },
-};
-
-/** Suggested sharing for the starter routines, matched by title. */
-const SHARING_BY_TITLE: Record<string, RoutineSharing> = {
-  cooking: 'both',
-  parenting: 'both',
-  'dish washing': 'either',
-  declutter: 'either',
-  laundry: 'mine',
-  'wake up @ 4:30 am': 'personal',
-  'morning study': 'personal',
-  'office work': 'personal',
-  'less distraction': 'personal',
-  'night brushing': 'personal',
-  'bed @ 9 pm': 'personal',
-};
+/** Personal habits from the starter list, matched by title. */
+const PRIVATE_TITLES = new Set([
+  'wake up @ 4:30 am',
+  'morning study',
+  'office work',
+  'less distraction',
+  'night brushing',
+  'bed @ 9 pm',
+]);
 
 /**
- * Resolves a routine's sharing type. Routines saved before sharing existed
- * are matched by title, and anything unknown stays visible ("mine"), which
- * is how every routine behaved before.
+ * Resolves a routine's visibility. Routines saved before visibility existed
+ * are matched by title; anything unknown stays shared, which is how every
+ * routine behaved before.
  */
-export function getRoutineSharing(
-  routine: Pick<RoutineItem, 'title' | 'sharing'>
-): RoutineSharing {
-  if (routine.sharing) return routine.sharing;
-  return SHARING_BY_TITLE[routine.title.trim().toLowerCase()] ?? 'mine';
+export function getRoutineVisibility(
+  routine: Pick<RoutineItem, 'title' | 'visibility'>
+): RoutineVisibility {
+  if (routine.visibility) return routine.visibility;
+  const key = routine.title.trim().toLowerCase();
+  if (PRIVATE_TITLES.has(key)) return 'private';
+  if (SHARED_TITLES.has(key)) return 'shared';
+  return 'shared';
 }
 
 export const ROUTINE_TIME_OF_DAY: RoutineTimeOfDay[] = [
@@ -132,7 +120,7 @@ export const ROUTINE_CATEGORIES: RoutineCategory[] = [
 export const STARTER_ROUTINES: Omit<RoutineItem, 'id' | 'createdAt'>[] = [
   {
     title: 'Wake up @ 4:30 am',
-    sharing: 'personal',
+    visibility: 'private',
     icon: '🌅',
     timeOfDay: 'Morning',
     category: 'Health',
@@ -141,7 +129,7 @@ export const STARTER_ROUTINES: Omit<RoutineItem, 'id' | 'createdAt'>[] = [
   },
   {
     title: 'Morning study',
-    sharing: 'personal',
+    visibility: 'private',
     icon: '📖',
     timeOfDay: 'Morning',
     category: 'Personal',
@@ -150,7 +138,7 @@ export const STARTER_ROUTINES: Omit<RoutineItem, 'id' | 'createdAt'>[] = [
   },
   {
     title: 'Cooking',
-    sharing: 'both',
+    visibility: 'shared',
     icon: '🍳',
     timeOfDay: 'Morning',
     category: 'Household',
@@ -159,7 +147,7 @@ export const STARTER_ROUTINES: Omit<RoutineItem, 'id' | 'createdAt'>[] = [
   },
   {
     title: 'Office work',
-    sharing: 'personal',
+    visibility: 'private',
     icon: '💼',
     timeOfDay: 'Daytime',
     category: 'Work',
@@ -168,7 +156,7 @@ export const STARTER_ROUTINES: Omit<RoutineItem, 'id' | 'createdAt'>[] = [
   },
   {
     title: 'Parenting',
-    sharing: 'both',
+    visibility: 'shared',
     icon: '👨‍👩‍👧',
     timeOfDay: 'Daytime',
     category: 'Parenting',
@@ -177,7 +165,7 @@ export const STARTER_ROUTINES: Omit<RoutineItem, 'id' | 'createdAt'>[] = [
   },
   {
     title: 'Laundry',
-    sharing: 'mine',
+    visibility: 'shared',
     icon: '🧺',
     timeOfDay: 'Daytime',
     category: 'Household',
@@ -186,7 +174,7 @@ export const STARTER_ROUTINES: Omit<RoutineItem, 'id' | 'createdAt'>[] = [
   },
   {
     title: 'Dish washing',
-    sharing: 'either',
+    visibility: 'shared',
     icon: '🍽️',
     timeOfDay: 'Evening',
     category: 'Household',
@@ -195,7 +183,7 @@ export const STARTER_ROUTINES: Omit<RoutineItem, 'id' | 'createdAt'>[] = [
   },
   {
     title: 'Declutter',
-    sharing: 'either',
+    visibility: 'shared',
     icon: '🧹',
     timeOfDay: 'Evening',
     category: 'Household',
@@ -204,7 +192,7 @@ export const STARTER_ROUTINES: Omit<RoutineItem, 'id' | 'createdAt'>[] = [
   },
   {
     title: 'Less distraction',
-    sharing: 'personal',
+    visibility: 'private',
     icon: '📵',
     timeOfDay: 'Evening',
     category: 'Personal',
@@ -213,7 +201,7 @@ export const STARTER_ROUTINES: Omit<RoutineItem, 'id' | 'createdAt'>[] = [
   },
   {
     title: 'Night brushing',
-    sharing: 'personal',
+    visibility: 'private',
     icon: '🪥',
     timeOfDay: 'Evening',
     category: 'Health',
@@ -222,7 +210,7 @@ export const STARTER_ROUTINES: Omit<RoutineItem, 'id' | 'createdAt'>[] = [
   },
   {
     title: 'Bed @ 9 pm',
-    sharing: 'personal',
+    visibility: 'private',
     icon: '🌙',
     timeOfDay: 'Evening',
     category: 'Health',
