@@ -23,7 +23,9 @@ import {
   type RoutineCheckStatus,
   type RoutineItem,
   type RoutineTimeOfDay,
+  type RoutineVisibility,
 } from '../types/routines';
+import { isRoutineVisibleTo } from '../utils/routinesMetrics';
 
 const HOUSEHOLD_CACHE_PREFIX = 'dailypal_household_v1_';
 
@@ -224,6 +226,9 @@ export function useHousehold(user: User | null) {
     ) => {
       if (!db || !user || !household) return;
       const uid = targetUid ?? user.uid;
+      const routine = household.routines.find((r) => r.id === routineId);
+      if (!routine || !isRoutineVisibleTo(routine, user.uid, uid)) return;
+
       const currentStatus = normalizeCheckStatus(
         household.logs[date]?.[uid]?.[routineId]
       );
@@ -255,13 +260,7 @@ export function useHousehold(user: User | null) {
         await setDoc(
           ref,
           {
-            logs: {
-              [date]: {
-                [uid]: {
-                  [routineId]: nextVal,
-                },
-              },
-            },
+            logs: { [date]: { [uid]: { [routineId]: nextVal } } },
             updatedAt: serverTimestamp(),
           },
           { merge: true }
@@ -302,6 +301,7 @@ export function useHousehold(user: User | null) {
       icon: string;
       timeOfDay: RoutineTimeOfDay;
       category: RoutineCategory;
+      visibility?: RoutineVisibility;
     }) => {
       if (!household) return;
       const trimmed = input.title.trim();
@@ -311,6 +311,8 @@ export function useHousehold(user: User | null) {
       const item: RoutineItem = {
         id: `routine_${Date.now()}`,
         title: trimmed,
+        visibility: input.visibility ?? 'shared',
+        ...(input.visibility === 'private' && user ? { ownerUid: user.uid } : {}),
         icon: input.icon.trim() || '✅',
         timeOfDay: input.timeOfDay,
         category: input.category,
@@ -320,7 +322,7 @@ export function useHousehold(user: User | null) {
       };
       await saveRoutines([...household.routines, item]);
     },
-    [household, saveRoutines]
+    [household, saveRoutines, user]
   );
 
   const updateRoutine = useCallback(

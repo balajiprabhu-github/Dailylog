@@ -10,6 +10,8 @@ import { getLocalDateString, shiftDate } from '../../utils/date';
 import {
   computeWeeklySummary,
   getMondayOfWeek,
+  isRoutineListedFor,
+  isRoutineVisibleTo,
 } from '../../utils/routinesMetrics';
 
 interface WeeklyGridViewProps {
@@ -21,6 +23,7 @@ interface WeeklyGridViewProps {
     status: RoutineCheckStatus | null,
     targetUid?: string
   ) => void;
+  currentUid: string;
 }
 
 const NEXT_CYCLE: Record<string, RoutineCheckStatus | null> = {
@@ -33,6 +36,7 @@ const NEXT_CYCLE: Record<string, RoutineCheckStatus | null> = {
 export const WeeklyGridView: React.FC<WeeklyGridViewProps> = ({
   household,
   members,
+  currentUid,
   onSetStatus,
 }) => {
   const currentMonday = getMondayOfWeek(getLocalDateString());
@@ -166,7 +170,9 @@ export const WeeklyGridView: React.FC<WeeklyGridViewProps> = ({
                   </td>
                 </tr>
               ) : (
-                summary.rows.map((row) => (
+                summary.rows
+                  .filter((row) => isRoutineListedFor(row.routine, currentUid))
+                  .map((row) => (
                   <tr
                     key={row.routine.id}
                     className="hover:bg-slate-50/70 dark:hover:bg-slate-800/40"
@@ -180,6 +186,23 @@ export const WeeklyGridView: React.FC<WeeklyGridViewProps> = ({
 
                     {summary.weekDays.map((day) =>
                       members.map((m, idx) => {
+                        if (
+                          !isRoutineVisibleTo(row.routine, currentUid, m.uid)
+                        ) {
+                          return (
+                            <td
+                              key={`${day.date}-${m.uid}-${row.routine.id}`}
+                              className={`px-1 py-1.5 text-center text-[10px] text-slate-300 dark:text-slate-600 ${
+                                idx === members.length - 1
+                                  ? 'border-r border-slate-200 dark:border-slate-800'
+                                  : ''
+                              }`}
+                              title="Private routine"
+                            >
+                              ·
+                            </td>
+                          );
+                        }
                         const status = normalizeCheckStatus(
                           household.logs[day.date]?.[m.uid]?.[row.routine.id]
                         );

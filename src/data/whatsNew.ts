@@ -3,19 +3,19 @@ export interface ReleaseFeature {
   description: string;
 }
 
-export const WHATS_NEW_VERSION = '2026-12-12';
-export const WHATS_NEW_DATE = 'Dec 12, 2026';
+export const WHATS_NEW_VERSION = '2026-12-13';
+export const WHATS_NEW_DATE = 'Dec 13, 2026';
 
 export const WHATS_NEW_FEATURES: ReleaseFeature[] = [
   {
-    title: 'Google Calendar Sync & Planned Column',
+    title: 'Three tabs: Log, Analytics, Settings',
     description:
-      'Click Sync Calendar in Daily Log to pull your schedule into the new Planned column.',
+      'Routines now live on the Log. History, monthly and routine stats are in Analytics. Routines and household setup are in Settings.',
   },
   {
-    title: '1-Tap Planned Checkmarks',
+    title: 'Shared and private routines',
     description:
-      'Check off any planned event to auto-fill its category, mark the hour Aligned, and update Hours by Category.',
+      'Shared routines show who covered them today (Balaji covered, Keerthi covered, or Both). Private routines are only visible to you.',
   },
   {
     title: 'Mobile Bottom Navigation',
